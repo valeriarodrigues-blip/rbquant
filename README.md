@@ -1,25 +1,35 @@
 # rbquant
 
-**Avaliação reprodutível de sensores virtuais baseados em redes bayesianas discretas quantizadas, sob ausência de entradas.**
+[![tests](https://github.com/valeriarodrigues-blip/rbquant/actions/workflows/testes.yml/badge.svg)](https://github.com/valeriarodrigues-blip/rbquant/actions/workflows/testes.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
 
-O `rbquant` é uma ferramenta em Python que, a partir de uma série temporal em CSV e de um arquivo de configuração YAML, executa um protocolo completo de avaliação de sensores virtuais (*soft sensors*) baseados em redes bayesianas (RBs) discretas. Ela foi pensada para engenheiros de processo e pesquisadores: depois da instalação, todo o fluxo é conduzido pela linha de comando ou por um painel web local, sem necessidade de programar.
+**Reproducible evaluation of soft sensors based on quantized discrete Bayesian networks under missing inputs.**
 
-## Funcionalidades
+[Leia em português](README.pt.md)
 
-- **Validação temporal sem vazamento de informação.** Avaliação por origem móvel (*rolling origin*): cada dobra treina apenas com dados anteriores ao bloco de teste, com intervalo de separação configurável na fronteira. Discretização, escolha de intervalos e aprendizado são feitos só com o treino.
-- **Escolha automática da discretização.** Os números de intervalos das entradas e do alvo são escolhidos por validação interna (80% iniciais do treino para ajuste, 20% finais para avaliação), sem usar o teste.
-- **Aprendizado da rede.** Estrutura por *hill climbing* com critério BIC e limite de pais por nó; tabelas de probabilidade condicional (CPTs) por máxima verossimilhança.
-- **CPTs em precisão reduzida.** As tabelas são armazenadas de fato em `float64`, `float32`, `float16` ou `uint8`, e o tamanho reportado é o ocupado em memória.
-- **Motor de inferência próprio.** Inferência exata e vetorizada no próprio formato de cada tabela; no formato `uint8`, as pontuações da posterior são calculadas em aritmética inteira, sem transbordamento.
-- **Simulação sistemática de entradas ausentes.** Avalia todas as combinações de até *m* entradas ausentes. A RB marginaliza as ausentes; as linhas de base usam imputação pela média; um banco de regressões lineares (um modelo por subconjunto de entradas) serve de referência.
-- **Linhas de base.** Regressão linear, floresta aleatória e MLP (scikit-learn), avaliadas no mesmo protocolo.
-- **Métricas e incerteza.** MAE, RMSE, MAPE, R², tamanho das CPTs, diferença entre formatos, e cobertura e largura dos intervalos preditivos de 90%. Comparação estatística por teste de Wilcoxon pareado por cenário.
-- **Painel web local e bilíngue (PT/EN).** Criação de bases, treino, inspeção de resultados e do grafo, e reprodução temporal dos dados de teste amostra por amostra, ligando e desligando entradas.
-- **Reprodutibilidade.** Configuração registrada em YAML, sementes fixas e resultados gravados em CSV e JSON.
+`rbquant` takes a time series stored as CSV and a YAML configuration file and runs a complete evaluation protocol for soft sensors built on discrete Bayesian networks (BNs). It is aimed at process engineers and researchers: after installation, the whole workflow runs from the command line or from a local web dashboard, with no programming required.
 
-## Instalação
+![Temporal replay in the dashboard: gas turbine test data with the AT input switched off](docs/painel.png)
 
-Requer Python 3.11.
+*Temporal replay of the gas turbine test data (public UCI dataset) with the AT input switched off in the shaded period. The 8-bit network keeps its estimate stable, while linear regression with mean imputation drifts.*
+
+## Features
+
+- **Temporal validation without information leakage.** Rolling-origin evaluation: each fold trains only on data preceding its test block, with a configurable gap at the boundary. Discretization, bin selection and learning use training data only.
+- **Automatic discretization choice.** The number of bins for inputs and target is chosen by inner validation (first 80% of the training data to fit, last 20% to evaluate), never using the test set.
+- **Network learning.** Structure by hill climbing with the BIC score and a limit on parents per node; conditional probability tables (CPTs) by maximum likelihood.
+- **Reduced-precision CPTs.** Tables are actually stored as `float64`, `float32`, `float16` or 8-bit unsigned integers (`uint8`), and the reported size is the memory they really occupy.
+- **Own inference engine.** Exact, vectorized inference in each table format; for `uint8`, posterior scores are computed with integer arithmetic, without overflow.
+- **Systematic simulation of missing inputs.** Every combination of up to *m* missing inputs is evaluated. The BN marginalizes the missing inputs; baselines use mean imputation; a bank of linear regressions (one model per input subset) serves as a reference.
+- **Baselines.** Linear regression, random forest and MLP (scikit-learn), evaluated under the same protocol.
+- **Metrics and uncertainty.** MAE, RMSE, MAPE, R², CPT size, differences between formats, and coverage and width of 90% predictive intervals. Statistical comparison with the Wilcoxon signed-rank test paired by scenario.
+- **Local bilingual dashboard (EN/PT).** Create datasets, train, inspect results and the network graph, and replay the test data sample by sample while switching inputs off.
+- **Reproducibility.** Configuration recorded in YAML, fixed seeds, results saved as CSV and JSON.
+
+## Installation
+
+Requires Python 3.11 or later (tested with 3.13).
 
 ```bash
 python -m venv .venv
@@ -29,110 +39,112 @@ python -m venv .venv
 source .venv/bin/activate
 
 pip install -r requirements.txt
+pip install -e .
 ```
 
-A primeira instalação baixa cerca de 1 GB, porque o pgmpy depende do PyTorch.
+The first installation downloads about 1 GB, because pgmpy depends on PyTorch.
 
-## Uso rápido
+## Quick start
 
 ```bash
-# 1. Gerar a configuração a partir de um CSV (detecta separador, decimal e coluna de data/hora)
-python -m rbquant novo dados.csv --alvo y
+# 1. Create a configuration from a CSV (detects separator, decimal mark and date/time column)
+python -m rbquant novo data.csv --alvo y
 
-# 2. Conferir dados e configuração
-python -m rbquant verificar configs/minha_base.yaml
+# 2. Check data and configuration
+python -m rbquant verificar configs/my_dataset.yaml
 
-# 3. Executar o protocolo completo
-python -m rbquant rodar configs/minha_base.yaml
+# 3. Run the full protocol (add --rapido for a quick single 80/20 split)
+python -m rbquant rodar configs/my_dataset.yaml
 
-# 4. Abrir o painel no navegador
+# 4. Open the dashboard in the browser
 python -m rbquant painel
 ```
 
-O painel roda apenas na máquina local: o servidor só aceita conexões do próprio computador e nenhum dado é enviado à internet, o que permite usá-lo com dados industriais confidenciais.
+The dashboard runs on the local machine only: the server accepts connections from the same computer and no data is sent to the internet, so it can be used with confidential industrial data.
 
-## Configuração
+## Configuration
 
-Cada base é descrita por um arquivo YAML. Apenas `nome`, `dados` e `alvo` são obrigatórios; os demais campos têm valores padrão.
+Each dataset is described by a YAML file. Only `nome` (name), `dados` (CSV path) and `alvo` (target column) are required; the other fields have defaults. See `configs/exemplo_comentado.yaml` for every option.
 
 ```yaml
 nome: turbina_gas_uci
 dados: ../exemplos/turbina_gas_uci.csv
 alvo: NOX
 entradas: [AT, AP, AH, AFDP, GTEP, TIT, TAT, TEY, CDP]
-gerar: {}                         # atributos derivados, ex.: atrasos: {corrente: [1, 2]}
+gerar: {}                         # derived features, e.g. atrasos: {current: [1, 2]}
 validacao: {dobras: 5, frac_treino_inicial: 0.5, intervalo: 10}
-bins_entrada: [3, 5, 8, 10, 12]   # lista: escolhidos por validação interna
+bins_entrada: [3, 5, 8, 10, 12]   # list: chosen by inner validation
 bins_alvo: [3, 5, 8, 12, 16]
-tipos: [float64, float32, float16, uint8]
-falhas_max: 2                     # cenários com 1 ou 2 entradas ausentes
+tipos: [float64, float32, float16, int8]   # int8 = uint8 tables with integer inference
+falhas_max: 2                     # scenarios with 1 or 2 missing inputs
 linhas_de_base: [regressao_linear, floresta, mlp]
 ```
 
-Atributos derivados (atrasos, médias e desvios móveis) declarados em `gerar` são calculados apenas com valores passados.
+Derived features declared in `gerar` (lags, rolling means and standard deviations) are computed from past values only.
 
-## Exemplos com dados públicos
+## Examples with public data
 
-A pasta `exemplos/` traz duas bases públicas do UCI Machine Learning Repository, com as respectivas configurações em `configs/`. As fontes e licenças estão em `exemplos/FONTES.md`.
+The `exemplos/` folder contains a synthetic plant and two public datasets from the UCI Machine Learning Repository, with their configurations in `configs/`. Sources and licenses are listed in `exemplos/FONTES.md`.
 
-| Base | Registros | Entradas | Alvo |
+| Dataset | Records | Inputs | Target |
 |---|---|---|---|
-| Gas Turbine CO and NOx Emission | 36.733 | 9 variáveis ambientais e de processo | NOx |
-| Air Quality | 7.344 (após remover ausências) | 5 sensores de óxido metálico, temperatura e umidades | CO (analisador de referência) |
+| Synthetic plant (made-up data) | – | motor current and pressure, `;` separator, comma decimal, a text column | flow rate, 20 s dead time |
+| Gas Turbine CO and NOx Emission | 36,733 | 9 ambient and process variables | NOx |
+| Air Quality | 7,344 (after removing missing values) | 5 metal-oxide sensors, temperature and humidity | CO (reference analyzer) |
 
 ```bash
 python -m rbquant rodar configs/turbina_gas_uci.yaml
 python -m rbquant rodar configs/qualidade_ar_uci.yaml
 ```
 
-Com a configuração padrão, o protocolo completo leva cerca de 1 minuto na base de qualidade do ar e 4 minutos na da turbina, dependendo do computador.
+With the default configuration, the full protocol takes about 1 minute on the air quality dataset and 4 minutes on the gas turbine dataset, depending on the computer.
 
-## Saídas
+## Outputs
 
-Cada execução grava em disco, na pasta de resultados da base:
+Each run writes to the dataset's results folder (`resultados_<name>/`):
 
-- métricas por dobra, modelo e formato numérico (CSV);
-- métricas por cenário de ausência de entradas (CSV);
-- cobertura e largura dos intervalos preditivos (CSV);
-- um resumo da execução (JSON), com a configuração usada, os intervalos escolhidos e avisos, como a fração do teste fora da faixa observada no treino (a RB discretizada não extrapola);
-- o modelo treinado, lido de volta pelo painel.
+- metrics per fold, model and numeric format (CSV);
+- metrics per missing-input scenario (CSV);
+- coverage and width of predictive intervals (CSV);
+- a run summary (JSON) with the configuration used, the selected bins and warnings, such as the fraction of test data outside the training range (a discretized BN does not extrapolate);
+- the trained model, read back by the dashboard.
 
-## Estrutura do repositório
+## Repository structure
 
 ```
-rbquant/          biblioteca
-  dados.py        leitura, divisão por origem móvel, discretização ajustada no treino
-  estrutura.py    aprendizado da estrutura
-  quantizacao.py  armazenamento das CPTs em float64/float32/float16/uint8
-  inferencia.py   motor de inferência, inclusive em aritmética inteira
-  metricas.py     métricas de erro, intervalos e testes estatísticos
-  pipeline.py     protocolo de avaliação
-  __main__.py     linha de comando (novo, verificar, rodar, painel)
-app/              painel web local (Streamlit)
-configs/          configurações YAML das bases
-exemplos/         bases públicas de exemplo e suas fontes
-experimentos/     scripts dos experimentos do estudo de caso industrial
-testes/           testes automatizados do motor e do painel
+rbquant/          library
+  dados.py        loading, rolling-origin split, discretization fitted on training data
+  estrutura.py    structure learning
+  quantizacao.py  CPT storage in float64/float32/float16/uint8
+  inferencia.py   inference engine, including integer arithmetic
+  metricas.py     error metrics, intervals and statistical tests
+  pipeline.py     evaluation protocol
+  __main__.py     command line (novo, verificar, rodar, painel)
+app/              local web dashboard (Streamlit)
+configs/          YAML configurations
+exemplos/         example datasets and their sources
+testes/           automated tests of the engine and the dashboard
+docs/             images used in this README
 ```
 
-## Validação
-
-A suíte de testes verifica que:
-
-- as posteriores em `float64` coincidem com as do pgmpy (diferença inferior a 10⁻¹² com evidência completa e a 10⁻¹⁰ com entradas ausentes);
-- a inferência inteira escolhe o mesmo intervalo mais provável que a `float64` em mais de 99,9% das amostras;
-- os tamanhos das tabelas seguem as razões esperadas entre formatos (2, 4 e 8 vezes);
-- não há transbordamento nos acumuladores inteiros;
-- todas as páginas do painel abrem sem erro, em português e em inglês.
+## Tests
 
 ```bash
 python testes/test_motor.py
 python testes/test_painel.py
 ```
 
-## Reprodutibilidade
+The tests run on GitHub Actions at every push. On the public gas turbine dataset they check that:
 
-O *hill climbing* do pgmpy depende da ordem de iteração de conjuntos em Python. Para obter o mesmo grafo em execuções diferentes, a ferramenta fixa `PYTHONHASHSEED=0`. Ao rodar scripts diretamente, defina essa variável antes:
+- `float64` posteriors match pgmpy's (difference below 10⁻¹² with full evidence and below 10⁻¹⁰ with missing inputs, for samples whose evidence has non-zero probability);
+- integer inference picks the same most likely bin as `float64` in more than 99.8% of the samples of every missing-input pattern, excluding near-ties and samples left without support by 8-bit rounding (see Limitations);
+- table sizes follow the expected ratios between formats (2, 4 and 8 times);
+- integer accumulators do not overflow;
+- every dashboard page opens without errors, in Portuguese and in English.
+
+## Reproducibility
+
+pgmpy's hill climbing depends on Python's set iteration order. To obtain the same graph across runs, `rbquant` sets `PYTHONHASHSEED=0` (the command line and the tests restart themselves with it). When calling the library from your own scripts, set it beforehand:
 
 ```bash
 # Windows
@@ -141,17 +153,18 @@ set PYTHONHASHSEED=0
 export PYTHONHASHSEED=0
 ```
 
-## Dados industriais
+## Limitations
 
-A ferramenta foi desenvolvida a partir de uma aplicação de estimativa de vazão de minério em uma planta de mineração. Esses dados são confidenciais e **não** fazem parte do repositório; o `.gitignore` os exclui. Os scripts em `experimentos/` documentam o estudo feito com eles e só podem ser executados por quem tiver acesso autorizado aos dados.
+- The unavailability of each input must be known at query time; fault detection is not part of the protocol.
+- Missing inputs are simulated by removing columns, not by physical faults such as frozen values or noise.
+- In the `uint8` format, probabilities below 1/510 are rounded to zero. With some inputs missing, a few samples may get zero score in every bin; the tool then returns a uniform posterior. On the gas turbine dataset this affected 3.3% to 3.5% of the test samples when the AT input was missing.
+- Discretization limits the resolution of the estimates and prevents extrapolation.
+- Exact inference can become expensive for graphs with large treewidth.
 
-## Limitações
+## Main dependencies
 
-- A indisponibilidade de cada entrada precisa ser conhecida no momento da consulta; a detecção de falhas não faz parte do protocolo.
-- As ausências são simuladas pela remoção de colunas, e não por falhas físicas como valores congelados ou ruído.
-- A discretização limita a resolução das estimativas e impede a extrapolação.
-- A inferência exata pode ficar custosa em grafos com grande largura de árvore.
+pgmpy 0.1.25, NumPy, pandas, scikit-learn, SciPy, statsmodels, NetworkX, Matplotlib and Streamlit. Versions are listed in `requirements.txt`.
 
-## Dependências principais
+## License
 
-pgmpy 0.1.25, NumPy, pandas, scikit-learn, SciPy, statsmodels, NetworkX, Matplotlib e Streamlit. As versões estão em `requirements.txt`.
+[MIT](LICENSE) © 2026 Valéria Oliveira Rodrigues
