@@ -1,0 +1,26 @@
+# Dados da Vale — nunca versionar
+newTCLD.csv
+*.csv.bak
+01_dados/
+
+# Ambiente Python
+.venv/
+__pycache__/
+*.pyc
+
+# CodeCarbon
+emissions*.csv
+.codecarbon*
+
+# Sistema
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Bases novas enviadas pelo painel e resultados de outras bases (podem conter dados)
+dados/
+resultados_*/
+*.pkl
+.painel_ultima_base
+.painel_idioma
+*.egg-info/

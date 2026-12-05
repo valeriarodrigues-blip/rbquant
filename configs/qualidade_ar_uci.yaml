@@ -1,0 +1,29 @@
+# Base pública com dados reais: Air Quality Data Set (UCI, licença CC BY 4.0; De Vito et al., 2008).
+# Multissensor de gás numa rua de uma cidade italiana, mar/2004 a abr/2005, uma linha por hora.
+# Alvo: CO(GT), monóxido de carbono medido pelo analisador de referência (mg/m³).
+# Entradas: os 5 sensores de óxido metálico, temperatura e umidades.
+# -200 (ausente na base original) virou célula vazia; linhas sem o alvo saem da avaliação.
+# Fonte: https://doi.org/10.24432/C59K5F  (ver exemplos/FONTES.md)
+nome: qualidade_ar_uci
+dados: ../exemplos/qualidade_ar_uci.csv
+alvo: CO(GT)
+entradas: todas
+excluir: []
+separador: ','
+decimal: .
+coluna_tempo: data_hora
+gerar: {}
+deslocamento_alvo: 0
+validacao:
+  dobras: 5
+  frac_treino_inicial: 0.5
+  intervalo: 10
+bins_entrada: [3, 5, 8, 10, 12]
+bins_alvo: [3, 5, 8, 12, 16]
+max_pais: 3
+pontuacao: bic
+tipos: [float64, float32, float16, int8]
+falhas_max: 2
+linhas_de_base: [regressao_linear, floresta, mlp]
+unidade: mg/m³
+saida: null

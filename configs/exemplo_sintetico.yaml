@@ -1,0 +1,20 @@
+# Base SINTÉTICA (dados inventados) para testar o rbquant com um CSV "qualquer":
+# separador ";", vírgula decimal, coluna de data/hora, coluna de texto, alvo atrasado.
+nome: exemplo_sintetico
+dados: ../exemplos/planta_sintetica.csv
+alvo: vazao (t/h)
+unidade: t/h
+separador: ;
+decimal: ','
+coluna_tempo: data_hora           # ordena por ela e não a usa como entrada
+entradas: todas                    # todas as numéricas; a coluna de texto "turno" é ignorada
+gerar:
+  atrasos: {corrente_motor (A): [1, 2]}
+  janelas: {corrente_motor (A): [10]}
+deslocamento_alvo: 20               # a vazão chega 20 s depois da corrente (tempo morto)
+validacao: {dobras: 3, frac_treino_inicial: 0.5, intervalo: 10}
+bins_entrada: [3, 5, 8]
+bins_alvo: [3, 5, 8]
+max_pais: 3
+falhas_max: 2
+linhas_de_base: [regressao_linear, floresta]

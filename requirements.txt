@@ -1,0 +1,14 @@
+# Versões usadas nos experimentos (Python 3.11 e 3.13)
+pgmpy==0.1.25
+numpy>=1.26
+pandas>=2.1
+scikit-learn>=1.4
+scipy>=1.11
+statsmodels>=0.14
+networkx>=3.2
+matplotlib>=3.8
+codecarbon>=2.3
+pyyaml>=6.0
+# painel
+streamlit>=1.40
+altair>=5

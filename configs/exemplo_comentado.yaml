@@ -1,0 +1,42 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# MODELO DE CONFIGURAÇÃO — copie este arquivo, renomeie e ajuste.
+# Só "nome", "dados" e "alvo" são obrigatórios; o resto tem valor padrão.
+# Dica: "python -m rbquant novo meu_arquivo.csv --alvo minha_coluna" gera um
+# arquivo destes automaticamente.
+# ─────────────────────────────────────────────────────────────────────────────
+nome: minha_planta                # vira o nome da pasta de resultados
+dados: ../dados/minha_planta.csv  # caminho do CSV (relativo a este arquivo)
+alvo: vazao                       # coluna que o sensor virtual vai estimar
+unidade: t/h                      # só para os rótulos
+
+# Leitura do CSV. CSV salvo pelo Excel em português costuma usar ; e vírgula decimal.
+separador: ","
+decimal: "."
+coluna_tempo: null                # ex.: data_hora — ordena por ela e não a usa como entrada
+
+# Entradas: lista explícita, ou "todas" (todas as colunas numéricas exceto o alvo)
+entradas: todas
+excluir: []                       # colunas a ignorar quando entradas = todas
+
+# Atributos derivados (opcional), calculados só com o passado:
+gerar: {}
+#  atrasos: {corrente: [1, 2]}    # cria corrente-1, corrente-2
+#  janelas: {corrente: [10]}      # cria corrente_med10 e corrente_dp10
+
+deslocamento_alvo: 0              # k > 0: estima o alvo k amostras à frente (tempo morto)
+
+# Validação temporal por origem móvel
+validacao:
+  dobras: 5
+  frac_treino_inicial: 0.5
+  intervalo: 10                   # amostras descartadas entre treino e teste
+
+# Bins: número fixo (ex.: 5) ou lista (escolha automática por validação interna)
+bins_entrada: [3, 5, 8, 10, 12]
+bins_alvo: [3, 5, 8, 12, 16]
+max_pais: 3
+pontuacao: bic                    # bic, k2 ou bdeu
+tipos: [float64, float32, float16, int8]
+falhas_max: 2                     # testa a queda de até 2 entradas ao mesmo tempo
+linhas_de_base: [regressao_linear, floresta, mlp]
+saida: null                       # padrão: pasta resultados_<nome> na raiz do projeto

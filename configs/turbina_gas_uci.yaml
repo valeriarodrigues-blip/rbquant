@@ -1,0 +1,53 @@
+# Base pública com dados reais: Gas Turbine CO and NOx Emission Data Set (UCI, licença CC BY 4.0).
+# Turbina a gás na Turquia, 2011 a 2015, uma linha por hora, em ordem cronológica (sem coluna de data).
+# Alvo: NOX (mg/m³). CO ficou de fora porque é outra saída do analisador, não um sensor de processo.
+# Fonte: https://doi.org/10.24432/C5WC95  (ver exemplos/FONTES.md)
+nome: turbina_gas_uci
+dados: ../exemplos/turbina_gas_uci.csv
+alvo: NOX
+entradas:
+- AT
+- AP
+- AH
+- AFDP
+- GTEP
+- TIT
+- TAT
+- TEY
+- CDP
+excluir: []
+separador: ','
+decimal: .
+coluna_tempo: null
+gerar: {}
+deslocamento_alvo: 0
+validacao:
+  dobras: 5
+  frac_treino_inicial: 0.5
+  intervalo: 10
+bins_entrada:
+- 3
+- 5
+- 8
+- 10
+- 12
+bins_alvo:
+- 3
+- 5
+- 8
+- 12
+- 16
+max_pais: 3
+pontuacao: bic
+tipos:
+- float64
+- float32
+- float16
+- int8
+falhas_max: 2
+linhas_de_base:
+- regressao_linear
+- floresta
+- mlp
+unidade: mg/m³
+saida: null

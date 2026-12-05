@@ -1,0 +1,18 @@
+[theme]
+base = "light"
+primaryColor = "#0c1a33"              # azul-marinho: botões e seleção
+backgroundColor = "#f2f4f7"           # branco acinzentado
+secondaryBackgroundColor = "#e6eaf0"  # campos e superfícies
+textColor = "#14213d"
+font = "sans serif"                   # a fonte Archivo é aplicada em app/estilo.py
+
+[server]
+headless = false
+address = "localhost"                 # só este computador acessa o painel
+enableStaticServing = true            # serve a fonte em app/static (funciona sem internet)
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"               # esconde o botão "Deploy" (o painel roda só localmente)
