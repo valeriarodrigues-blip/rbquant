@@ -75,7 +75,7 @@ gerar: {}                         # atributos derivados, ex.: atrasos: {corrente
 validacao: {dobras: 5, frac_treino_inicial: 0.5, intervalo: 10}
 bins_entrada: [3, 5, 8, 10, 12]   # lista: escolhidos por validação interna
 bins_alvo: [3, 5, 8, 12, 16]
-tipos: [float64, float32, float16, int8]   # int8 = tabelas uint8 com inferência inteira
+tipos: [float64, float32, float16, uint8]   # tabelas uint8 usam inferência inteira
 falhas_max: 2                     # cenários com 1 ou 2 entradas ausentes
 linhas_de_base: [regressao_linear, floresta, mlp]
 ```

@@ -32,7 +32,7 @@ PADROES = {
     "bins_alvo": [3, 5, 8, 12, 16],
     "max_pais": 3,
     "pontuacao": "bic",             # bic, k2 ou bdeu
-    "tipos": ["float64", "float32", "float16", "int8"],
+    "tipos": ["float64", "float32", "float16", "uint8"],
     "falhas_max": 2,                # testa a queda de até N entradas ao mesmo tempo
     "linhas_de_base": ["regressao_linear", "floresta", "mlp"],
     "unidade": "",                  # só para rótulos (ex.: "t/h")
@@ -106,7 +106,7 @@ class Config:
             erros.append("'nome' deve ter só letras, números, _ ou - (vira nome de pasta).")
         if self.pontuacao not in ("bic", "k2", "bdeu"):
             erros.append("'pontuacao' deve ser bic, k2 ou bdeu.")
-        tipos_ok = {"float64", "float32", "float16", "int8"}
+        tipos_ok = {"float64", "float32", "float16", "uint8"}
         if not set(self.tipos) <= tipos_ok or "float64" not in self.tipos:
             erros.append(f"'tipos' deve conter float64 e só valores de {sorted(tipos_ok)}.")
         if any(b < 2 for b in self.grade_entrada + self.grade_alvo):
@@ -144,6 +144,8 @@ def carregar_config(caminho: str) -> Config:
         raise ValueError(f"{caminho}: campos desconhecidos {sorted(desconhecidos)}. "
                          f"Campos aceitos: nome, dados, alvo, {', '.join(PADROES)}.")
     validacao = {**PADROES["validacao"], **(bruto.pop("validacao", None) or {})}
+    if "tipos" in bruto:   # "int8" era o nome antigo do formato uint8; aceito por compatibilidade
+        bruto["tipos"] = ["uint8" if t == "int8" else t for t in bruto["tipos"]]
     cfg = Config(**bruto, validacao=validacao, origem=os.path.abspath(caminho))
     return cfg.validar()
 

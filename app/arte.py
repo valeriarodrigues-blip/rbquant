@@ -7,7 +7,7 @@ def _esc(t):
 
 
 def generico(entradas, alvo, mae="", tamanho_int8="", unidade="") -> str:
-    """SVG para qualquer base: sensores medidos → rede bayesiana int8 → alvo estimado."""
+    """SVG para qualquer base: sensores medidos → rede bayesiana uint8 → alvo estimado."""
     nomes = [_esc(e) for e in entradas]
     if len(nomes) > 7:
         nomes = nomes[:6] + [t("+ {n} sensores", "+ {n} sensors", n=len(entradas) - 6)]
@@ -27,7 +27,7 @@ def generico(entradas, alvo, mae="", tamanho_int8="", unidade="") -> str:
     T = {k: t(*v) for k, v in {
         "tit": ("Sensor virtual desta base", "Soft sensor for this dataset"),
         "med": ("sensores medidos", "measured sensors"),
-        "rb": ("Rede bayesiana int8", "int8 Bayesian network"),
+        "rb": ("Rede bayesiana uint8", "uint8 Bayesian network"),
         "int": ("só inteiros", "integers only"),
         "est": ("estimado", "estimated")}.items()}
     desc = t("Os sensores medidos ({e}) entram na rede bayesiana de tabelas em 8 bits, que estima {a} na hora.",

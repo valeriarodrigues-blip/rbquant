@@ -63,7 +63,7 @@ def t(pt: str, en_: str | None = None, **campos) -> str:
 
 # Nomes dos modelos que saem do pipeline (em português) e como aparecem em inglês.
 MODELOS_EN = {
-    "RB float64": "BN float64", "RB float32": "BN float32", "RB float16": "BN float16", "RB int8": "BN int8",
+    "RB float64": "BN float64", "RB float32": "BN float32", "RB float16": "BN float16", "RB uint8": "BN uint8",
     "Regressão linear": "Linear regression", "Floresta aleatória": "Random forest", "MLP (64-32)": "MLP (64-32)",
     "Banco de RLs": "LR bank", "RL + imputação pela média": "LR + mean imputation", "Medido": "Measured",
 }

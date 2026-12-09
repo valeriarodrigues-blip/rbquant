@@ -28,7 +28,7 @@ CSS = """
   --texto: #14213d;
   --texto-2: #4a5568;
   --nav-texto: #c9d3e6;
-  --int8: #eda100;
+  --uint8: #eda100;
 }
 
 /* Fonte: tudo menos os ícones e o código */
@@ -85,7 +85,7 @@ header[data-testid="stHeader"] a:focus-visible, header[data-testid="stHeader"] b
   line-height: 1.05; margin: 0; font-variant-numeric: tabular-nums; }
 .leitura .valor small { font-size: 1rem; font-weight: 500; color: var(--texto-2); margin-left: 0.25rem; }
 .leitura .contexto { color: var(--texto-2); font-size: 0.88rem; margin: 0.45rem 0 0; }
-.leitura.int8 { box-shadow: inset 4px 0 0 var(--int8); }
+.leitura.uint8 { box-shadow: inset 4px 0 0 var(--uint8); }
 @media (max-width: 760px) { .leitura { border-right: none; border-bottom: 1px solid var(--linha); } }
 
 /* Ilustração do sensor virtual, num painel azul-marinho sobre a página clara */
@@ -104,9 +104,9 @@ def aplicar():
 def leituras(itens):
     """Faixa de números de destaque: [(rotulo, valor, unidade, contexto, destaque_int8)]."""
     partes = []
-    for rotulo, valor, unidade, contexto, int8 in itens:
+    for rotulo, valor, unidade, contexto, uint8 in itens:
         unid = f"<small>{unidade}</small>" if unidade else ""
         ctx = f'<p class="contexto">{contexto}</p>' if contexto else ""
-        partes.append(f'<div class="leitura{" int8" if int8 else ""}" role="listitem"><p class="rotulo">{rotulo}</p>'
+        partes.append(f'<div class="leitura{" uint8" if uint8 else ""}" role="listitem"><p class="rotulo">{rotulo}</p>'
                       f'<p class="valor">{valor}{unid}</p>{ctx}</div>')
     st.html(f'<div class="leituras" role="list">{"".join(partes)}</div>')

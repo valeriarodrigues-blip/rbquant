@@ -5,7 +5,7 @@ Etapas, para qualquer base:
   1. lê e prepara os dados (``carregar_dados``);
   2. validação temporal por origem móvel;
   3. em cada dobra, escolhe os bins por validação interna (sem olhar o teste);
-  4. aprende a rede, avalia float64/float32/float16/int8 e as linhas de base;
+  4. aprende a rede, avalia float64/float32/float16/uint8 e as linhas de base;
   5. queda de 1..N entradas (RB marginaliza; RL com imputação; banco de RLs);
   6. intervalos preditivos de 90 %.
 
@@ -30,7 +30,7 @@ from . import metricas as M
 from . import quantizacao as Q
 from .config import Config
 
-ARITMETICA = {"float64": "float64", "float32": "float32", "float16": "float16", "int8": "int"}
+ARITMETICA = {"float64": "float64", "float32": "float32", "float16": "float16", "uint8": "int"}
 NOMES_BASE = {"regressao_linear": "Regressão linear", "floresta": "Floresta aleatória", "mlp": "MLP (64-32)"}
 
 
@@ -156,7 +156,7 @@ class Modelo:
                 x[c] = 0.0           # coluna ausente: valor qualquer, não entra como evidência
         return self.disc.transformar(x)
 
-    def estimar(self, df: pd.DataFrame, presentes: list[str] | None = None, tipo: str = "int8",
+    def estimar(self, df: pd.DataFrame, presentes: list[str] | None = None, tipo: str = "uint8",
                 alfa: float = 0.10) -> dict:
         """Estimativa contínua, intervalo (1-alfa) e posterior para cada linha de ``df``."""
         presentes = self.entradas if presentes is None else [p for p in presentes if p in self.entradas]
@@ -284,7 +284,7 @@ def executar(cfg: Config, df: pd.DataFrame | None = None,
         lr = modelos_base.get("Regressão linear") or LinearRegression().fit(Xtr, ytr)
         medias = Xtr.mean()
         avisar(base_frac + .75 * passo, f"Dobra {i + 1}/{len(dobras)}: queda de sensores")
-        tipo_q = "int8" if "int8" in cfg.tipos else cfg.tipos[-1]
+        tipo_q = "uint8" if "uint8" in cfg.tipos else cfg.tipos[-1]
         for k in range(0, min(int(cfg.falhas_max), len(V) - 1) + 1):
             for falt in combinations(V, k):
                 pres = [v for v in V if v not in falt]

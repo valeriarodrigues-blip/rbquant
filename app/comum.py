@@ -23,7 +23,7 @@ from rbquant.pipeline import Modelo, carregar_dados  # noqa: E402
 CONFIGS = os.path.join(RAIZ, "configs")
 
 # Paleta validada; a cor segue a entidade.
-COR = {"RB float64": "#2a78d6", "RB float32": "#eb6834", "RB float16": "#1baf7a", "RB int8": "#eda100",
+COR = {"RB float64": "#2a78d6", "RB float32": "#eb6834", "RB float16": "#1baf7a", "RB uint8": "#eda100",
        "Regressão linear": "#52514e", "Floresta aleatória": "#8a8983", "MLP (64-32)": "#b5b4ad",
        "Banco de RLs": "#0b0b0b", "RL + imputação pela média": "#8a8983",
        "Medido": "#14213d"}
@@ -106,8 +106,12 @@ def resultados_em_disco(cfg: Config) -> bool:
 def carregar_resultados(cfg: Config) -> dict:
     p = cfg.pasta_saida
     res = {n: pd.read_csv(os.path.join(p, f"{n}.csv")) for n in ("selecao", "principal", "falhas", "incerteza")}
+    # resultados gravados antes da troca de nome do formato ("int8" -> "uint8")
+    antigos = {"RB int8": "RB uint8", "int8": "uint8"}
+    res = {n: df.replace(antigos) for n, df in res.items()}
     with open(os.path.join(p, "resumo.json"), encoding="utf-8") as f:
-        res["resumo"] = json.load(f)
+        texto = f.read().replace('"RB int8"', '"RB uint8"').replace('"int8"', '"uint8"')
+    res["resumo"] = json.loads(texto)
     mod = os.path.join(p, "modelo_ultima_dobra.pkl")
     res["modelo"] = Modelo.carregar(mod) if os.path.exists(mod) else None
     return res

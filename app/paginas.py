@@ -39,10 +39,10 @@ def inicio():
     texto, figura = st.columns([1, 1.25], gap="large", vertical_alignment="center")
     with texto:
         st.markdown(t("Este painel executa o **rbquant** sobre qualquer base em CSV. Ele treina a rede bayesiana, "
-                      "compara os tipos numéricos (float64 → int8), testa a queda de sensores e simula o "
+                      "compara os tipos numéricos (float64 → uint8), testa a queda de sensores e simula o "
                       "sensor funcionando em tempo real.",
                       "This dashboard runs **rbquant** on any CSV dataset. It trains the Bayesian network, "
-                      "compares numeric formats (float64 → int8), tests sensor dropouts and simulates the "
+                      "compares numeric formats (float64 → uint8), tests sensor dropouts and simulates the "
                       "soft sensor running in real time."))
         st.markdown(t("**1 · Dados**  \nEscolha a base no topo da página ou crie uma nova a partir de um CSV.",
                       "**1 · Data**  \nChoose a dataset at the top of the page or create a new one from a CSV file."))
@@ -56,7 +56,7 @@ def inicio():
     res = C.resultados_atuais() if cfg is not None else None
     u = cfg.unidade if cfg else ""
     mae = res["resumo"]["mae_por_modelo"] if res else {}
-    tq = next((t for t in ("int8", "float16", "float32") if f"RB {t}" in mae), "float64")
+    tq = next((t for t in ("uint8", "float16", "float32") if f"RB {t}" in mae), "float64")
     b = res["resumo"]["bytes_por_tipo"] if res else {}
     mae_txt = C.num(mae.get(f"RB {tq}")) if mae else ""
     tam_txt = C.tamanho(b.get(f"RB {tq}")) if b else ""
@@ -381,7 +381,7 @@ def _mostrar_resultados(cfg, res):
             .properties(height=36 * len(g) + 20), width="stretch")
     with c2:
         rb = tb[tb.modelo.str.startswith("RB ")][["modelo", "bytes"]].copy()
-        tem_int8 = "RB int8" in set(rb.modelo)
+        tem_int8 = "RB uint8" in set(rb.modelo)
         rb["modelo"] = rb.modelo.map(tm)
         st.markdown(t("**Tamanho das tabelas da rede**", "**Size of the network tables**"))
         rb["rótulo"] = rb.bytes.map(C.tamanho)
@@ -393,9 +393,9 @@ def _mostrar_resultados(cfg, res):
             + b2.mark_text(align="left", dx=4, color=C.TINTA2).encode(text="rótulo:N"))
             .properties(height=36 * len(rb) + 20), width="stretch")
         if tem_int8:
-            dif = p[p.modelo == "RB int8"]
-            st.caption(t("int8 × float64: diferença média de {m}{u} nas estimativas (máx. {x}).",
-                         "int8 vs float64: mean difference of {m}{u} in the estimates (max. {x}).",
+            dif = p[p.modelo == "RB uint8"]
+            st.caption(t("uint8 × float64: diferença média de {m}{u} nas estimativas (máx. {x}).",
+                         "uint8 vs float64: mean difference of {m}{u} in the estimates (max. {x}).",
                          m=C.num(dif.dif_media_f64.mean(), 2), u=u, x=C.num(dif.dif_max_f64.max(), 2)))
 
     modelo = res.get("modelo")
@@ -422,7 +422,7 @@ def _mostrar_resultados(cfg, res):
 # ═════════════════════════════════════════════════════════════════════════════
 def _tipo_quant(res):
     nomes = set(res["principal"].modelo)
-    return next((t for t in ("int8", "float16", "float32") if f"RB {t}" in nomes), "float64")
+    return next((t for t in ("uint8", "float16", "float32") if f"RB {t}" in nomes), "float64")
 
 
 def falhas():
@@ -651,11 +651,11 @@ def _grafico_tempo_real(h, rb, rl, u):
         faixas = seg.groupby(grupos).agg(t0=("t", "min"), t1=("t", "max"), falhas=("falhas", "first")).reset_index(drop=True)
         camadas.append(alt.Chart(faixas).mark_rect(color="#8a8983", opacity=0.15).encode(
             x="t0:Q", x2="t1:Q", tooltip=[alt.Tooltip("falhas:N", title=t("sensores desligados", "sensors off"))]))
-    camadas.append(alt.Chart(h).mark_area(color=C.COR["RB int8"], opacity=0.18).encode(
+    camadas.append(alt.Chart(h).mark_area(color=C.COR["RB uint8"], opacity=0.18).encode(
         x=alt.X("t:Q", title=t("amostra", "sample")), y=alt.Y("inf:Q", scale=escala_y, title=titulo_y), y2="sup:Q"))
     camadas.append(alt.Chart(longo).mark_line(strokeWidth=2).encode(
         x="t:Q", y=y,
-        color=alt.Color("série:N", scale=alt.Scale(domain=series_vis, range=[C.TINTA, C.COR["RB int8"], "#8a8983"]),
+        color=alt.Color("série:N", scale=alt.Scale(domain=series_vis, range=[C.TINTA, C.COR["RB uint8"], "#8a8983"]),
                         legend=alt.Legend(orient="top", title=None)),
         strokeDash=alt.StrokeDash("série:N", scale=alt.Scale(domain=series_vis, range=[[1, 0], [1, 0], [5, 3]]), legend=None)))
     sel = alt.selection_point(nearest=True, on="pointerover", fields=["t"], empty=False)

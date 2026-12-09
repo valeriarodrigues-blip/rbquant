@@ -75,7 +75,7 @@ gerar: {}                         # derived features, e.g. atrasos: {current: [1
 validacao: {dobras: 5, frac_treino_inicial: 0.5, intervalo: 10}
 bins_entrada: [3, 5, 8, 10, 12]   # list: chosen by inner validation
 bins_alvo: [3, 5, 8, 12, 16]
-tipos: [float64, float32, float16, int8]   # int8 = uint8 tables with integer inference
+tipos: [float64, float32, float16, uint8]   # uint8 tables use integer inference
 falhas_max: 2                     # scenarios with 1 or 2 missing inputs
 linhas_de_base: [regressao_linear, floresta, mlp]
 ```

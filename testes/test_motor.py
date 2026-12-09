@@ -72,7 +72,7 @@ def test_inteiro_concorda_com_float64():
     (na base da turbina, o menor valor observado é 99,87 %, com TEY ausente).
     """
     f64 = I.MotorInferencia(Q.RedeQuantizada(BN, "float64"))
-    i8 = I.MotorInferencia(Q.RedeQuantizada(BN, "int8"), "int")
+    i8 = I.MotorInferencia(Q.RedeQuantizada(BN, "uint8"), "int")
     linhas = []
     for faltando, pres in _padroes((0, 1, 2)):
         ev = I.evidencias(TE, pres)
@@ -95,13 +95,13 @@ def test_inteiro_concorda_com_float64():
 def test_memoria_real():
     b = {t: Q.RedeQuantizada(BN, t).nbytes for t in Q.TIPOS}
     assert b["float32"] * 2 == b["float64"] and b["float16"] * 4 == b["float64"]
-    assert b["int8"] * 8 == b["float64"]
+    assert b["uint8"] * 8 == b["float64"]
     assert Q.RedeQuantizada(BN, "float16").tabelas[ALVO].dados.dtype == np.float16
 
 
 def test_sem_overflow_inteiro():
     ev = I.evidencias(TE, V[:2])  # demais entradas ocultas
-    s = I.MotorInferencia(Q.RedeQuantizada(BN, "int8"), "int").pontuacoes(ev, ALVO)
+    s = I.MotorInferencia(Q.RedeQuantizada(BN, "uint8"), "int").pontuacoes(ev, ALVO)
     assert s.dtype == np.int32 and s.min() >= 0
 
 

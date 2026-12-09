@@ -43,7 +43,7 @@ tipos:
 - float64
 - float32
 - float16
-- int8
+- uint8
 falhas_max: 2
 linhas_de_base:
 - regressao_linear

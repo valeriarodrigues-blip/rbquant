@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .quantizacao import ESCALA_INT8, RedeQuantizada
+from .quantizacao import ESCALA_UINT8, RedeQuantizada
 
 BITS_ALVO_INT = 16  # mantém o maior valor de cada amostra em [2^16, 2^17) entre produtos
 # produto máximo < 2^17 * 255 < 2^25: cabe com folga em int32 (inclusive somas de
@@ -33,15 +33,15 @@ _DTYPE = {"float64": np.float64, "float32": np.float32, "float16": np.float16}
 class MotorInferencia:
     def __init__(self, rede: RedeQuantizada, aritmetica: str | None = None):
         self.rede = rede
-        self.aritmetica = aritmetica or ("int" if rede.tipo == "int8" else rede.tipo)
-        if self.aritmetica == "int" and rede.tipo != "int8":
-            raise ValueError("aritmética inteira exige tabelas int8")
+        self.aritmetica = aritmetica or ("int" if rede.tipo == "uint8" else rede.tipo)
+        if self.aritmetica == "int" and rede.tipo != "uint8":
+            raise ValueError("aritmética inteira exige tabelas uint8")
         # Tabelas no tipo de cálculo (sem passar por float64 no caminho int/float)
         self._tab = {}
         for v, t in rede.tabelas.items():
             if self.aritmetica == "int":
                 arr = t.dados                               # uint8 (0..255), sem desquantizar
-            elif rede.tipo == "int8":                      # uint8 desquantizado para ponto flutuante
+            elif rede.tipo == "uint8":                      # uint8 desquantizado para ponto flutuante
                 arr = t.desquantizar().astype(_DTYPE[self.aritmetica])
             else:
                 arr = t.dados.astype(_DTYPE[self.aritmetica], copy=False)

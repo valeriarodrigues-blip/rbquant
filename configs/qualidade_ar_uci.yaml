@@ -22,7 +22,7 @@ bins_entrada: [3, 5, 8, 10, 12]
 bins_alvo: [3, 5, 8, 12, 16]
 max_pais: 3
 pontuacao: bic
-tipos: [float64, float32, float16, int8]
+tipos: [float64, float32, float16, uint8]
 falhas_max: 2
 linhas_de_base: [regressao_linear, floresta, mlp]
 unidade: mg/m³

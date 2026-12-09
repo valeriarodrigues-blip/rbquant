@@ -7,7 +7,7 @@ Representações:
     float64  referência (sem compressão)
     float32  IEEE 754 precisão simples
     float16  IEEE 754 meia precisão
-    int8     uint8 com escala fixa: v = round(p * 255)
+    uint8    inteiro de 8 bits sem sinal, escala fixa: v = round(p * 255)
 """
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-TIPOS = ["float64", "float32", "float16", "int8"]
-ESCALA_INT8 = 255
+TIPOS = ["float64", "float32", "float16", "uint8"]
+ESCALA_UINT8 = 255
 
 
 @dataclass
@@ -34,8 +34,8 @@ class TabelaQuantizada:
     def desquantizar(self) -> np.ndarray:
         """Volta para float64 e renormaliza cada coluna (soma = 1)."""
         v = self.dados.astype(np.float64)
-        if self.tipo == "int8":
-            v = v / ESCALA_INT8
+        if self.tipo == "uint8":
+            v = v / ESCALA_UINT8
         s = v.sum(axis=0, keepdims=True)
         return v / np.where(s == 0, 1.0, s)
 
@@ -53,8 +53,8 @@ def quantizar_valores(p: np.ndarray, tipo: str) -> np.ndarray:
         return p.astype(np.float32)
     if tipo == "float16":
         return p.astype(np.float16)
-    if tipo == "int8":
-        return np.clip(np.rint(p * ESCALA_INT8), 0, ESCALA_INT8).astype(np.uint8)
+    if tipo == "uint8":
+        return np.clip(np.rint(p * ESCALA_UINT8), 0, ESCALA_UINT8).astype(np.uint8)
     raise ValueError(f"tipo desconhecido: {tipo}")
 
 
