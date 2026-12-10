@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "Se você usar este software, por favor cite-o como abaixo. / If you use this software, please cite it as below."
+title: "rbquant: reproducible evaluation of soft sensors based on quantized discrete Bayesian networks under missing inputs"
+type: software
+authors:
+  - family-names: "Rodrigues"
+    given-names: "Valéria Oliveira"
+version: "1.6.0"
+date-released: "2026-12-10"
+license: MIT
+repository-code: "https://github.com/valeriarodrigues-blip/rbquant"
+keywords:
+  - soft sensors
+  - Bayesian networks
+  - quantization
+  - missing data
+  - reproducibility
