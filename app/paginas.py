@@ -660,23 +660,26 @@ def _grafico_tempo_real(h, rb, rl, u):
     escala_y = alt.Scale(domain=[y_dom[0] - pad, y_dom[1] + pad])
     titulo_y = t("alvo", "target") + (f" ({u})" if u else "")
     y = alt.Y("valor:Q", title=titulo_y, scale=escala_y, axis=alt.Axis(format="d"))
+    # eixo x justo na janela exibida (sem faixas vazias antes da 1.ª e depois da última amostra)
+    escala_x = alt.Scale(domain=[int(h.t.min()), int(h.t.max())], nice=False, zero=False)
     camadas = []
     seg = h[h.falhas != ""]
     if not seg.empty:
         grupos = (seg.t.diff() != 1).cumsum()
         faixas = seg.groupby(grupos).agg(t0=("t", "min"), t1=("t", "max"), falhas=("falhas", "first")).reset_index(drop=True)
         camadas.append(alt.Chart(faixas).mark_rect(color="#8a8983", opacity=0.15).encode(
-            x="t0:Q", x2="t1:Q", tooltip=[alt.Tooltip("falhas:N", title=t("sensores desligados", "sensors off"))]))
+            x=alt.X("t0:Q", scale=escala_x), x2="t1:Q", tooltip=[alt.Tooltip("falhas:N", title=t("sensores desligados", "sensors off"))]))
     camadas.append(alt.Chart(h).mark_area(color=C.COR["RB uint8"], opacity=0.18).encode(
-        x=alt.X("t:Q", title=t("amostra", "sample")), y=alt.Y("inf:Q", scale=escala_y, title=titulo_y), y2="sup:Q"))
+        x=alt.X("t:Q", title=t("amostra", "sample"), scale=escala_x),
+        y=alt.Y("inf:Q", scale=escala_y, title=titulo_y), y2="sup:Q"))
     camadas.append(alt.Chart(longo).mark_line(strokeWidth=2).encode(
-        x="t:Q", y=y,
+        x=alt.X("t:Q", scale=escala_x), y=y,
         color=alt.Color("série:N", scale=alt.Scale(domain=series_vis, range=[C.TINTA, C.COR["RB uint8"], "#8a8983"]),
                         legend=alt.Legend(orient="top", title=None)),
         strokeDash=alt.StrokeDash("série:N", scale=alt.Scale(domain=series_vis, range=[[1, 0], [1, 0], [5, 3]]), legend=None)))
     sel = alt.selection_point(nearest=True, on="pointerover", fields=["t"], empty=False)
     camadas.append(alt.Chart(h).mark_rule(color=C.TINTA2).encode(
-        x="t:Q", opacity=alt.condition(sel, alt.value(0.6), alt.value(0)),
+        x=alt.X("t:Q", scale=escala_x), opacity=alt.condition(sel, alt.value(0.6), alt.value(0)),
         tooltip=[alt.Tooltip("t:Q", title=t("amostra", "sample")), alt.Tooltip("Medido:Q", title=tm("Medido"), format=",.1f"),
                  alt.Tooltip(f"{rb}:Q", title=tm(rb), format=",.1f"),
                  alt.Tooltip("inf:Q", title=t("limite inferior", "lower bound"), format=",.1f"),
