@@ -3,6 +3,7 @@
 [![tests](https://github.com/valeriarodrigues-blip/rbquant/actions/workflows/testes.yml/badge.svg)](https://github.com/valeriarodrigues-blip/rbquant/actions/workflows/testes.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
+[![DOI](https://zenodo.org/badge/github/1485075569.svg)](https://doi.org/10.5281/zenodo.25064822)
 
 **Reproducible evaluation of soft sensors based on quantized discrete Bayesian networks under missing inputs.**
 
@@ -164,6 +165,14 @@ export PYTHONHASHSEED=0
 ## Main dependencies
 
 pgmpy 0.1.25, NumPy, pandas, scikit-learn, SciPy, statsmodels, NetworkX, Matplotlib and Streamlit. Versions are listed in `requirements.txt`.
+
+## How to cite
+
+If you use rbquant, please cite the software (the **Cite this repository** button on GitHub gives APA and BibTeX):
+
+> Rodrigues, V. O. (2026). *rbquant: reproducible evaluation of soft sensors based on quantized discrete Bayesian networks under missing inputs* (Version 1.6.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25064823
+
+The DOI [10.5281/zenodo.25064822](https://doi.org/10.5281/zenodo.25064822) always points to the latest version.
 
 ## License
 

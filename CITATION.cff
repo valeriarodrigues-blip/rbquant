@@ -7,6 +7,14 @@ authors:
     given-names: "Valéria Oliveira"
 version: "1.6.0"
 date-released: "2026-12-10"
+doi: "10.5281/zenodo.25064823"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25064822"
+    description: "DOI de todas as versões (aponta sempre para a mais recente)"
+  - type: doi
+    value: "10.5281/zenodo.25064823"
+    description: "DOI da versão 1.6.0"
 license: MIT
 repository-code: "https://github.com/valeriarodrigues-blip/rbquant"
 keywords:
