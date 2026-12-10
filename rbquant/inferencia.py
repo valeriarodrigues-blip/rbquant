@@ -147,14 +147,20 @@ class MotorInferencia:
         """P(alvo | e) em float64 para relatório (a decisão usa as pontuações).
 
         Evidência com probabilidade zero no modelo (combinação nunca vista no
-        treino, raríssima após a poda de fatores) recebe posterior uniforme.
+        treino, ou probabilidades arredondadas para 0 no formato uint8) recebe
+        posterior uniforme. Use ``posterior_e_suporte`` para saber quais amostras.
         """
+        return self.posterior_e_suporte(evid, alvo)[0]
+
+    def posterior_e_suporte(self, evid, alvo):
+        """Devolve (posterior, sem_suporte), em que sem_suporte marca as amostras
+        com pontuação zero em todos os intervalos (posterior uniforme)."""
         s = self.pontuacoes(evid, alvo).astype(np.float64)
         tot = s.sum(axis=1, keepdims=True)
         sem = tot[:, 0] == 0
         s[sem] = 1.0
         tot[sem] = s.shape[1]
-        return s / tot
+        return s / tot, sem
 
     def prever(self, evid, alvo):
         """Classe de máxima posteriori; devolve (classes, sem_suporte)."""

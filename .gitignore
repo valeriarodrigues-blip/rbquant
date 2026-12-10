@@ -24,3 +24,4 @@ resultados_*/
 .painel_ultima_base
 .painel_idioma
 *.egg-info/
+.vscode/

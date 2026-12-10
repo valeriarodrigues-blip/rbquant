@@ -484,6 +484,22 @@ def falhas():
                                    t("Faixa", "Range"): [f"{C.num(100 * x)}–{C.num(100 * y)} %" for x, y in zip(a.mn, a.mx)],
                                    t("Largura média{u}", "Mean width{u}", u=u): a.larg.map(C.num)}),
                      hide_index=True, width="stretch")
+        if "sem_suporte" in inc:
+            ss = inc.groupby(["tipo", "ausentes"]).sem_suporte.mean().reset_index()
+            ss = ss[ss.sem_suporte > 0].sort_values("sem_suporte", ascending=False)
+            if ss.empty:
+                st.caption(t("Nenhuma amostra ficou sem suporte (pontuação zero em todos os intervalos) em nenhum cenário.",
+                             "No sample was left without support (zero score in every bin) in any scenario."))
+            else:
+                r = ss.iloc[0]
+                st.caption(t("**Amostras sem suporte:** em {n} cenário(s), algumas amostras tiveram pontuação zero em todos "
+                             "os intervalos e receberam posterior uniforme. Pior caso: {p} das amostras ({tipo}, sem {a}). "
+                             "No formato uint8 isso ocorre quando probabilidades menores que 1/510 são arredondadas para 0.",
+                             "**Samples without support:** in {n} scenario(s), some samples got zero score in every bin and "
+                             "received a uniform posterior. Worst case: {p} of the samples ({tipo}, without {a}). In the "
+                             "uint8 format this happens when probabilities below 1/510 are rounded to 0.",
+                             n=len(ss), p=f"{C.num(100 * r.sem_suporte)} %", tipo=r.tipo,
+                             a=t("nenhum sensor ausente", "no missing sensor") if r.ausentes == SEM_FALHA else r.ausentes))
 
     st.divider()
     st.subheader(t("Teste agora", "Try it now"))

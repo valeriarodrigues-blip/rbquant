@@ -161,10 +161,10 @@ class Modelo:
         """Estimativa contínua, intervalo (1-alfa) e posterior para cada linha de ``df``."""
         presentes = self.entradas if presentes is None else [p for p in presentes if p in self.entradas]
         motor = I.MotorInferencia(self.rede(tipo), ARITMETICA[tipo])
-        post = motor.posterior(I.evidencias(self.discretizar(df), presentes), self.alvo)
+        post, sem = motor.posterior_e_suporte(I.evidencias(self.discretizar(df), presentes), self.alvo)
         lo, hi = M.intervalo_preditivo(post, self.disc.bordas[self.alvo], alfa)
         return {"estimativa": M.estimativa_continua(post, self.disc.medias_alvo),
-                "inferior": lo, "superior": hi, "posterior": post}
+                "inferior": lo, "superior": hi, "posterior": post, "sem_suporte": sem}
 
     def arestas(self) -> list[tuple[str, str]]:
         return sorted(self.bn.edges())
@@ -270,7 +270,8 @@ def executar(cfg: Config, df: pd.DataFrame | None = None,
                           **M.regressao(yc, r["estimativa"]), "bytes": modelo.nbytes(tipo),
                           "arestas": len(modelo.arestas()), "us_por_amostra": dt / len(te) * 1e6,
                           "dif_media_f64": float(np.mean(np.abs(r["estimativa"] - ests["float64"]))),
-                          "dif_max_f64": float(np.max(np.abs(r["estimativa"] - ests["float64"])))})
+                          "dif_max_f64": float(np.max(np.abs(r["estimativa"] - ests["float64"]))),
+                          "sem_suporte": float(np.mean(r["sem_suporte"]))})
         Xtr, ytr, Xte = df.iloc[itr][V], df.iloc[itr][alvo].to_numpy(), te[V]
         fora = {v: float(((Xte[v] < Xtr[v].min()) | (Xte[v] > Xtr[v].max())).mean()) for v in V}
         fora[alvo] = float(((yc < ytr.min()) | (yc > ytr.max())).mean())
@@ -295,7 +296,8 @@ def executar(cfg: Config, df: pd.DataFrame | None = None,
                                    **M.regressao(yc, r["estimativa"])})
                     incerteza.append({"dobra": i, "ausentes": rot, "n_ausentes": k, "tipo": tipo,
                                       "cobertura_90": float(np.mean((yc >= r["inferior"]) & (yc <= r["superior"]))),
-                                      "largura_media": float(np.mean(r["superior"] - r["inferior"]))})
+                                      "largura_media": float(np.mean(r["superior"] - r["inferior"])),
+                                      "sem_suporte": float(np.mean(r["sem_suporte"]))})
                 Xi = Xte.copy()
                 for v in falt:
                     Xi[v] = medias[v]
@@ -315,6 +317,8 @@ def executar(cfg: Config, df: pd.DataFrame | None = None,
         "bytes_por_tipo": {f"RB {t}": int(p[p.modelo == f"RB {t}"].bytes.mean()) for t in cfg.tipos},
         # fração do teste fora da faixa vista no treino (a rede discretizada não extrapola)
         "fora_da_faixa": {k: round(float(v), 4) for k, v in pd.DataFrame(fora_faixa).drop(columns="dobra").max().items()},
+        # fração do teste sem suporte (posterior uniforme), pior cenário de ausência por formato
+        "sem_suporte": _pior_sem_suporte(res["incerteza"]),
         "ultima_dobra": {"teste_inicio": int(dobras[-1][1][0]), "teste_fim": int(dobras[-1][1][-1]) + 1,
                          "bins_entrada": modelo.bins_entrada, "bins_alvo": modelo.bins_alvo,
                          "arestas": [list(a) for a in modelo.arestas()]},
@@ -326,6 +330,19 @@ def executar(cfg: Config, df: pd.DataFrame | None = None,
         gravar(cfg, res)
     avisar(1.0, "Concluído")
     return res
+
+
+def _pior_sem_suporte(inc: pd.DataFrame) -> dict:
+    """Por formato: maior fração média (nas dobras) de amostras sem suporte e o cenário em que ocorre."""
+    if inc.empty or "sem_suporte" not in inc:
+        return {}
+    m = inc.groupby(["tipo", "ausentes"]).sem_suporte.mean().reset_index()
+    saida = {}
+    for tipo, sub in m.groupby("tipo"):
+        r = sub.loc[sub.sem_suporte.idxmax()]
+        saida[tipo] = {"fracao_max": round(float(r.sem_suporte), 4),
+                       "ausentes": r.ausentes if r.sem_suporte > 0 else None}
+    return saida
 
 
 def gravar(cfg: Config, res: dict):
