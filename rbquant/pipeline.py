@@ -169,13 +169,36 @@ class Modelo:
     def arestas(self) -> list[tuple[str, str]]:
         return sorted(self.bn.edges())
 
-    def dot(self) -> str:
-        """Grafo da rede em DOT (para st.graphviz_chart ou Graphviz)."""
-        linhas = ["digraph RB {", '  rankdir=LR; node [shape=box, style="rounded,filled", '
-                  'fillcolor="#f2f1ed", fontname="Helvetica"];',
-                  f'  "{self.alvo}" [fillcolor="#eda100", fontcolor="black"];']
-        linhas += [f'  "{u}" -> "{v}";' for u, v in self.arestas()]
-        linhas += [f'  "{n}";' for n in self.bn.nodes() if self.bn.degree(n) == 0]
+    def manto(self) -> set[str]:
+        """Manto de Markov do alvo: pais, filhos e outros pais dos filhos. Com essas
+        variáveis observadas, as demais não mudam a estimativa."""
+        pais = set(self.bn.predecessors(self.alvo))
+        filhos = set(self.bn.successors(self.alvo))
+        coPais = {p for f in filhos for p in self.bn.predecessors(f)}
+        return (pais | filhos | coPais) - {self.alvo}
+
+    def dot(self, desligados=(), destacar_manto: bool = True) -> str:
+        """Grafo da rede em DOT. Sensores desligados ficam cinza e tracejados; o manto
+        de Markov do alvo recebe borda grossa."""
+        desligados = set(desligados or ())
+        manto = self.manto() if destacar_manto else set()
+        linhas = ["digraph RB {", '  rankdir=LR; bgcolor="transparent"; node [shape=box, style="rounded,filled", '
+                  'fillcolor="#ffffff", color="#8a94a6", fontname="Helvetica", fontcolor="#14213d"]; '
+                  'edge [color="#8a94a6"];',
+                  f'  "{self.alvo}" [fillcolor="#14213d", fontcolor="white", color="#14213d", penwidth=2];']
+        for n in self.bn.nodes():
+            if n == self.alvo:
+                continue
+            if n in desligados:
+                linhas.append(f'  "{n}" [fillcolor="#eceef2", fontcolor="#9aa3b2", color="#b8bfcc", '
+                              'style="rounded,filled,dashed"];')
+            elif n in manto:
+                linhas.append(f'  "{n}" [penwidth=2.2, color="#14213d"];')
+            else:
+                linhas.append(f'  "{n}";')
+        for u, v in self.arestas():
+            extra = ' [style=dashed, color="#c3c9d4"]' if u in desligados or v in desligados else ""
+            linhas.append(f'  "{u}" -> "{v}"{extra};')
         return "\n".join(linhas + ["}"])
 
     def salvar(self, caminho: str):
@@ -354,6 +377,43 @@ def gravar(cfg: Config, res: dict):
         json.dump(res["resumo"], f, ensure_ascii=False, indent=2)
     cfg.salvar(os.path.join(pasta, "config_usada.yaml"))
     res["modelo"].salvar(os.path.join(pasta, "modelo_ultima_dobra.pkl"))
+
+
+def ler_resultados(cfg: Config) -> dict:
+    """Lê os resultados gravados por ``gravar`` (aceita o nome antigo "int8" do formato uint8)."""
+    p = cfg.pasta_saida
+    res = {n: pd.read_csv(os.path.join(p, f"{n}.csv")) for n in ("selecao", "principal", "falhas", "incerteza")}
+    antigos = {"RB int8": "RB uint8", "int8": "uint8"}
+    res = {n: df.replace(antigos) for n, df in res.items()}
+    with open(os.path.join(p, "resumo.json"), encoding="utf-8") as f:
+        texto = f.read().replace('"RB int8"', '"RB uint8"').replace('"int8"', '"uint8"')
+    res["resumo"] = json.loads(texto)
+    mod = os.path.join(p, "modelo_ultima_dobra.pkl")
+    res["modelo"] = Modelo.carregar(mod) if os.path.exists(mod) else None
+    return res
+
+
+def contexto_ultima_dobra(cfg: Config, res: dict, df: pd.DataFrame | None = None) -> dict:
+    """Treino e teste da última dobra, para análises sobre o modelo gravado."""
+    if df is None:
+        df = res.get("dados")
+    if df is None:
+        df, _, _ = carregar_dados(cfg)
+    ud = res["resumo"]["ultima_dobra"]
+    gap = int(cfg.validacao.get("intervalo", 10))
+    return {"treino": df.iloc[: max(1, ud["teste_inicio"] - gap)],
+            "teste": df.iloc[ud["teste_inicio"]: ud["teste_fim"]], "dados": df}
+
+
+def calibracao_ultima_dobra(modelo: Modelo, teste: pd.DataFrame, tipos=("float64", "uint8")) -> pd.DataFrame:
+    """Cobertura observada × nominal dos intervalos da rede no teste da última dobra."""
+    linhas = []
+    y = teste[modelo.alvo].to_numpy()
+    for tipo in tipos:
+        r = modelo.estimar(teste, tipo=tipo)
+        for c in M.calibracao(r["posterior"], modelo.disc.bordas[modelo.alvo], y):
+            linhas.append({"tipo": tipo, **c})
+    return pd.DataFrame(linhas)
 
 
 def tabela_resumo(res: dict) -> pd.DataFrame:

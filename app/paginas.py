@@ -14,10 +14,11 @@ import streamlit as st
 import arte
 import comum as C
 import estilo
-from i18n import modelo as tm, t
+from i18n import idioma, modelo as tm, t
+from rbquant import graficos as G
 from rbquant import metricas as M
 from rbquant.config import modelo_de_config
-from rbquant.pipeline import eh_tempo, executar, tabela_resumo
+from rbquant.pipeline import calibracao_ultima_dobra, eh_tempo, executar, tabela_resumo
 
 SEM_FALHA = "nenhum"
 PAGINA: dict = {}   # preenchido por painel.py com os objetos st.Page (para st.page_link)
@@ -44,14 +45,8 @@ def inicio():
                       "This dashboard runs **rbquant** on any CSV dataset. It trains the Bayesian network, "
                       "compares numeric formats (float64 → uint8), tests sensor dropouts and simulates the "
                       "soft sensor running in real time."))
-        st.markdown(t("**1 · Dados**  \nEscolha a base no topo da página ou crie uma nova a partir de um CSV.",
-                      "**1 · Data**  \nChoose a dataset at the top of the page or create a new one from a CSV file."))
-        st.markdown(t("**2 · Treinar e avaliar**  \nValidação temporal, escolha dos bins e comparação com outros modelos.",
-                      "**2 · Train and evaluate**  \nTemporal validation, bin selection and comparison with other models."))
-        st.markdown(t("**3 · Tempo real**  \nReproduz o trecho de teste como se os sinais chegassem da planta. "
-                      "Você pode desligar sensores durante a reprodução.",
-                      "**3 · Real time**  \nReplays the test period as if the signals were arriving from the plant. "
-                      "You can switch sensors off during the replay."))
+        st.markdown(t("Siga as etapas numeradas do menu, da esquerda para a direita.",
+                      "Follow the numbered steps in the menu, from left to right."))
     cfg = C.cfg_atual()
     res = C.resultados_atuais() if cfg is not None else None
     u = cfg.unidade if cfg else ""
@@ -69,6 +64,25 @@ def inicio():
                 ent = []
         svg = arte.generico(ent, cfg.alvo if cfg else t("alvo", "target"), mae_txt, tam_txt, u)
         st.markdown('<div class="painel-figura">' + svg + "</div>", unsafe_allow_html=True)
+    feito = t("concluída", "done")
+    falta = t("pendente", "pending")
+    tem_rt = bool(st.session_state.get("rt", {}).get("hist"))
+    tem_f = res is not None and not res["falhas"].empty and res["falhas"].n_ausentes.max() > 0
+    estilo.etapas([
+        (1, t("Dados", "Data"), t("Escolha a base no topo ou crie uma a partir de um CSV.",
+                                  "Choose a dataset at the top or create one from a CSV file."),
+         cfg is not None, feito if cfg is not None else falta),
+        (2, t("Treinar e avaliar", "Train and evaluate"),
+         t("Validação temporal, escolha dos bins e comparação com outros modelos.",
+           "Temporal validation, bin selection and comparison with other models."),
+         res is not None, feito if res is not None else falta),
+        (3, t("Queda de sensores", "Sensor dropouts"),
+         t("Erro e intervalos quando uma ou mais entradas somem.", "Error and intervals when one or more inputs drop out."),
+         tem_f, feito if tem_f else falta),
+        (4, t("Tempo real", "Real time"),
+         t("Reproduz o teste como se os sinais chegassem da planta.", "Replays the test as if signals came from the plant."),
+         tem_rt, feito if tem_rt else t("opcional", "optional")),
+    ])
     if cfg is None:
         st.info(t("Escolha uma base no topo da página para começar.", "Choose a dataset at the top of the page to start."))
         return
@@ -95,6 +109,7 @@ def inicio():
                           t("RL com imputação: {v} {u}", "LR with imputation: {v} {u}",
                             v=C.num(pior['RL + imputação pela média']), u=u), True))
     estilo.leituras(itens)
+    _botao_relatorio(cfg, res, "rel_inicio")
     origem = st.session_state.get("res_origem", "memória")
     st.caption(t("Resultados {o} `{p}` · {d} dobra(s) temporal(is).", "Results {o} `{p}` · {d} temporal fold(s).",
                  o=t("lidos de", "read from") if origem == "disco" else t("gravados em", "saved to"),
@@ -366,47 +381,37 @@ def _mostrar_resultados(cfg, res):
                         "R²": tb.R2.map(lambda x: C.num(x, 3)), t("Tamanho", "Size"): tb.bytes.map(C.tamanho)})
     st.dataframe(tab, hide_index=True, width="stretch")
 
-    c1, c2 = st.columns(2)
-    with c1:
-        st.markdown(t("**Erro médio por modelo**{u}", "**Mean error by model**{u}", u=u))
-        g = tb[["modelo", "MAE"]].copy()
-        g["modelo"] = g.modelo.map(tm)
-        barras = alt.Chart(g).encode(
-            y=alt.Y("modelo:N", sort=list(g.modelo), title=None),
-            x=alt.X("MAE:Q", title=f"MAE{u}"),
-            tooltip=["modelo", alt.Tooltip("MAE:Q", format=",.2f")])
-        st.altair_chart((barras.mark_bar(cornerRadiusEnd=4, height=16).encode(
-            color=alt.Color("modelo:N", scale=C.escala_cor(g.modelo), legend=None))
-            + barras.mark_text(align="left", dx=4, color=C.TINTA2).encode(text=alt.Text("MAE:Q", format=",.1f")))
-            .properties(height=36 * len(g) + 20), width="stretch")
-    with c2:
-        rb = tb[tb.modelo.str.startswith("RB ")][["modelo", "bytes"]].copy()
-        tem_int8 = "RB uint8" in set(rb.modelo)
-        rb["modelo"] = rb.modelo.map(tm)
-        st.markdown(t("**Tamanho das tabelas da rede**", "**Size of the network tables**"))
-        rb["rótulo"] = rb.bytes.map(C.tamanho)
-        b2 = alt.Chart(rb).encode(y=alt.Y("modelo:N", sort=list(rb.modelo), title=None),
-                                  x=alt.X("bytes:Q", title="bytes", axis=alt.Axis(format="~s")),
-                                  tooltip=["modelo", "rótulo"])
-        st.altair_chart((b2.mark_bar(cornerRadiusEnd=4, height=16).encode(
-            color=alt.Color("modelo:N", scale=C.escala_cor(rb.modelo), legend=None))
-            + b2.mark_text(align="left", dx=4, color=C.TINTA2).encode(text="rótulo:N"))
-            .properties(height=36 * len(rb) + 20), width="stretch")
-        if tem_int8:
+    lg = idioma()
+    abas = st.tabs([t("Erro por modelo", "Error by model"), t("Tamanho × erro", "Size vs. error"),
+                    t("Erro ao longo do tempo", "Error over time"), t("Calibração dos intervalos", "Interval calibration")])
+    with abas[0]:
+        st.altair_chart(G.mae_por_modelo(tb, lg, u), width="stretch")
+    with abas[1]:
+        st.altair_chart(G.memoria_erro(tb, lg, u), width="stretch")
+        st.caption(t("Escala log no tamanho. Losangos: rede bayesiana nos formatos numéricos; círculos: linhas de base.",
+                     "Log scale on size. Diamonds: Bayesian network in each numeric format; circles: baselines."))
+        if "RB uint8" in set(tb.modelo):
             dif = p[p.modelo == "RB uint8"]
             st.caption(t("uint8 × float64: diferença média de {m}{u} nas estimativas (máx. {x}).",
                          "uint8 vs float64: mean difference of {m}{u} in the estimates (max. {x}).",
                          m=C.num(dif.dif_media_f64.mean(), 2), u=u, x=C.num(dif.dif_max_f64.max(), 2)))
+    with abas[2]:
+        st.altair_chart(G.erro_por_dobra(p, lg, u), width="stretch")
+        st.caption(t("Cada ponto é o MAE no bloco de teste de uma dobra. Subidas indicam mudança no processo.",
+                     "Each point is the MAE on one fold's test block. Rises indicate a change in the process."))
+    with abas[3]:
+        cal = _calibracao(cfg, res)
+        if cal is not None:
+            st.altair_chart(G.calibracao(cal, lg), width="stretch")
+            st.caption(t("Na diagonal, o intervalo cobre o que promete. Abaixo dela, cobre menos (intervalo otimista).",
+                         "On the diagonal, the interval covers what it promises. Below it, it covers less (optimistic interval)."))
 
     modelo = res.get("modelo")
     if modelo is not None:
         st.markdown(t("**Rede aprendida na última dobra** · bins {a} (entradas) / {b} (alvo) · {n} arestas",
                       "**Network learned in the last fold** · bins {a} (inputs) / {b} (target) · {n} edges",
                       a=modelo.bins_entrada, b=modelo.bins_alvo, n=len(modelo.arestas())))
-        try:
-            st.graphviz_chart(modelo.dot(), width="content")
-        except Exception:
-            st.write(", ".join(f"{a} → {b}" for a, b in modelo.arestas()))
+        _grafo(modelo)
     with st.expander(t("Detalhes por dobra", "Details per fold")):
         st.dataframe(p, hide_index=True, width="stretch")
         st.markdown(t("Escolha dos bins (validação interna)", "Bin selection (internal validation)"))
@@ -415,6 +420,47 @@ def _mostrar_resultados(cfg, res):
         for nome in ("principal", "falhas", "incerteza", "selecao"):
             st.download_button(f"{nome}.csv", res[nome].to_csv(index=False).encode("utf-8"),
                                file_name=f"{cfg.nome}_{nome}.csv", mime="text/csv", key=f"dl_{nome}")
+    _botao_relatorio(cfg, res, "rel_treinar")
+
+
+def _grafo(modelo, desligados=()):
+    """Grafo da rede: alvo em azul-marinho, manto de Markov com borda grossa, sensores desligados em cinza."""
+    try:
+        st.graphviz_chart(modelo.dot(desligados=desligados), width="content")
+    except Exception:
+        st.write(", ".join(f"{a} → {b}" for a, b in modelo.arestas()))
+        return
+    manto = sorted(modelo.manto())
+    st.caption(t("Borda grossa: manto de Markov do alvo ({m}). Com essas entradas medidas, as demais não mudam a estimativa.",
+                 "Thick border: the target's Markov blanket ({m}). With these inputs measured, the others do not change the estimate.",
+                 m=", ".join(manto) if manto else "–"))
+
+
+def _calibracao(cfg, res):
+    """Cobertura observada × nominal no teste da última dobra (guardada na sessão)."""
+    ctx = _contexto_ultima_dobra(cfg, res)
+    if ctx is None:
+        return None
+    chave = ("cal", ctx["chave"])
+    if st.session_state.get("cal_chave") != chave:
+        st.session_state["cal"] = calibracao_ultima_dobra(ctx["modelo"], ctx["teste"],
+                                                          tipos=tuple(dict.fromkeys(("float64", _tipo_quant(res)))))
+        st.session_state["cal_chave"] = chave
+    return st.session_state["cal"]
+
+
+def _botao_relatorio(cfg, res, chave):
+    """Relatório HTML autocontido (só métricas agregadas, sem os dados)."""
+    from rbquant import relatorio
+    try:
+        html = relatorio.gerar(cfg, res, idioma(), calibrar=res.get("modelo") is not None)
+    except Exception as e:  # o painel continua mesmo se o relatório falhar
+        st.caption(t("Relatório indisponível: {e}", "Report unavailable: {e}", e=e))
+        return
+    st.download_button(t("Baixar relatório (HTML)", "Download report (HTML)"), html.encode("utf-8"),
+                       file_name=f"relatorio_{cfg.nome}.html", mime="text/html", icon=":material/description:",
+                       key=chave, help=t("Página única que abre em qualquer navegador. Contém só métricas agregadas.",
+                                         "Single page that opens in any browser. Contains only aggregated metrics."))
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -473,6 +519,32 @@ def falhas():
         tooltip=["cenário", "modelo", alt.Tooltip("MAE:Q", format=",.1f")])
     st.altair_chart((regua + pontos).properties(height=40 * len(ordem) + 50), width="stretch")
 
+    lg = idioma()
+    c1, c2 = st.columns([1, 1.15], gap="large")
+    with c1:
+        st.markdown(t("**Peso de cada entrada**: quanto o MAE sobe quando ela falta sozinha",
+                      "**Weight of each input**: how much the MAE rises when it alone is missing"))
+        g_imp = G.importancia(f, tq, lg, u)
+        if g_imp is not None:
+            st.altair_chart(g_imp, width="stretch")
+    with c2:
+        st.markdown(t("**Pares de entradas ausentes** (MAE; diagonal = uma ausente)",
+                      "**Pairs of missing inputs** (MAE; diagonal = one missing)"))
+        ms = [m for m in (f"RB {tq}", "RL + imputação pela média") if m in set(f.modelo)]
+        if ms:
+            escolha = st.segmented_control(t("Modelo", "Model"), ms, default=ms[0], format_func=tm, key="mapa_modelo",
+                                           label_visibility="collapsed") or ms[0]
+            sub = f[f.modelo.isin(ms) & f.n_ausentes.isin([1, 2])]
+            dom = [float(sub.groupby(["ausentes", "modelo"]).mae.mean().min()),
+                   float(sub.groupby(["ausentes", "modelo"]).mae.mean().max())] if not sub.empty else None
+            g_mapa = G.mapa_pares(f, escolha, lg, u, dominio=dom)
+            if g_mapa is not None:
+                st.altair_chart(g_mapa, width="content")
+                st.caption(t("A escala de cor é a mesma para os dois modelos.", "The colour scale is the same for both models."))
+            else:
+                st.caption(t("Rode com ao menos 2 entradas ausentes para ver os pares.",
+                             "Run with at least 2 missing inputs to see the pairs."))
+
     inc = res["incerteza"]
     if not inc.empty:
         st.markdown(t("**Intervalo de 90 % da rede**: em quantos % das amostras o valor real caiu dentro do intervalo",
@@ -527,6 +599,7 @@ def falhas():
                 f"{C.num(100 * np.mean((y >= r['inferior']) & (y <= r['superior'])))} %")
     st.caption(t("MAE no bloco de teste da última dobra ({n} amostras), com a rede da última dobra.",
                  "MAE on the last fold's test block ({n} samples), with the last fold's network.", n=len(te)))
+    _grafo(ctx["modelo"], desligados=escolha or [])
 
 
 def _contexto_ultima_dobra(cfg, res):
@@ -605,14 +678,19 @@ def _quadro_tempo_real(cfg, ctx, tq):
             k = int(st.session_state.get("rt_passo", 5))
             bloco = te.iloc[rt["pos"]: rt["pos"] + k]
             r = ctx["modelo"].estimar(bloco, pres, tq)
+            bordas = ctx["modelo"].disc.bordas[cfg.alvo]
+            inf50, sup50 = M.intervalo_preditivo(r["posterior"], bordas, 0.5)
+            rt["post"] = np.asarray(r["posterior"])[-1]
             Xi = bloco[ctx["entradas"]].copy()
             for e in falhas_atuais:
                 Xi[e] = ctx["medias"][e]
             lr = ctx["lr"].predict(Xi)
+            sem = np.asarray(r.get("sem_suporte", np.zeros(len(bloco), bool)), dtype=bool)
             for i in range(len(bloco)):
                 rt["hist"].append({"t": rt["pos"] + i, "Medido": float(bloco[cfg.alvo].iloc[i]),
                                    f"RB {tq}": float(r["estimativa"][i]), "inf": float(r["inferior"][i]),
-                                   "sup": float(r["superior"][i]), "RL + imputação pela média": float(lr[i]),
+                                   "sup": float(r["superior"][i]), "inf50": float(inf50[i]), "sup50": float(sup50[i]),
+                                   "RL + imputação pela média": float(lr[i]), "sem_suporte": bool(sem[i]),
                                    "falhas": ", ".join(falhas_atuais)})
             rt["pos"] += len(bloco)
             rt["hist"] = rt["hist"][-3600:]
@@ -632,6 +710,27 @@ def _quadro_tempo_real(cfg, ctx, tq):
     ult = h.iloc[-1]
     e_rb, e_rl = (h[rb] - h.Medido).abs().mean(), (h[rl] - h.Medido).abs().mean()
     cob = ((h.Medido >= h.inf) & (h.Medido <= h.sup)).mean()
+    # estado da estimativa mais recente
+    larg = h.sup - h.inf
+    ref = float(larg[h.falhas == ""].median()) if (h.falhas == "").any() else float(larg.median())
+    nivel = G.status_estimativa(bool(ult.get("sem_suporte", False)), ult.falhas, float(larg.iloc[-1]), ref)
+    if nivel == "sem_suporte":
+        estilo.estado(nivel, t("Sem suporte", "No support"),
+                      t("Nenhum intervalo do alvo é compatível com os sinais atuais na tabela {q}; a rede devolveu "
+                        "distribuição uniforme. Não use esta estimativa.",
+                        "No target bin is compatible with the current signals in the {q} table; the network returned a "
+                        "uniform distribution. Do not use this estimate.", q=tq))
+    elif nivel == "atencao":
+        motivo = (t("sensores desligados: {f}", "sensors off: {f}", f=ult.falhas) if ult.falhas else "")
+        if larg.iloc[-1] > 1.5 * ref:
+            motivo += ("; " if motivo else "") + t("intervalo {x}× mais largo que o normal", "interval {x}× wider than usual",
+                                                   x=C.num(larg.iloc[-1] / ref, 1))
+        estilo.estado(nivel, t("Atenção", "Caution"),
+                      t("Estimativa válida, com menos informação ({m}).", "Valid estimate, with less information ({m}).", m=motivo))
+    else:
+        estilo.estado(nivel, "OK", t("Todos os sensores ativos e intervalo na largura habitual.",
+                                     "All sensors active and interval at its usual width."))
+    erro_movel = (h[rb] - h.Medido).abs().rolling(20, min_periods=1).mean().round(3).tolist()[-60:]
     k = st.columns(5)
     k[0].metric(t("Medido agora", "Measured now"), f"{C.num(ult.Medido)} {u}")
     k[1].metric(t("Estimado pela rede {q}", "Estimated by {q} network", q=tq), f"{C.num(ult[rb])} {u}",
@@ -639,15 +738,25 @@ def _quadro_tempo_real(cfg, ctx, tq):
                 delta_color="off", delta_arrow="off")
     k[2].metric(t("Estimado pela regressão linear", "Estimated by linear regression"), f"{C.num(ult[rl])} {u}")
     k[3].metric(t("Erro médio na janela", "Mean error in window"), f"{C.num(e_rb)} {u}",
-                t("RL: {v} {u}", "LR: {v} {u}", v=C.num(e_rl), u=u), delta_color="off", delta_arrow="off")
+                t("RL: {v} {u}", "LR: {v} {u}", v=C.num(e_rl), u=u), delta_color="off", delta_arrow="off",
+                chart_data=erro_movel, chart_type="line")
     k[4].metric(t("Cobertura do intervalo na janela", "Interval coverage in window"), f"{C.num(100 * cob, 0)} %",
                 t("sem: {f}", "without: {f}", f=ult.falhas) if ult.falhas else t("todos os sensores ok", "all sensors ok"),
                 delta_color="off", delta_arrow="off")
-    st.altair_chart(_grafico_tempo_real(h, rb, rl, u), width="stretch")
-    st.caption(t("Amostra {p} de {n}. O intervalo sombreado é o intervalo de 90 % da rede; "
-                 "as faixas cinza marcam períodos com sensor desligado.",
-                 "Sample {p} of {n}. The shaded band is the network's 90 % interval; "
-                 "grey bands mark periods with a sensor switched off.", p=rt['pos'], n=len(te)))
+    g1, g2 = st.columns([3, 1.1], gap="medium")
+    with g1:
+        st.altair_chart(_grafico_tempo_real(h, rb, rl, u), width="stretch")
+        st.caption(t("Amostra {p} de {n}. Faixa escura: intervalo de 50 %; clara: 90 %. Faixas cinza: sensor desligado; "
+                     "marcas vermelhas: amostras sem suporte.",
+                     "Sample {p} of {n}. Dark band: 50 % interval; light band: 90 %. Grey bands: sensor off; "
+                     "red ticks: samples without support.", p=rt['pos'], n=len(te)))
+    with g2:
+        st.markdown(t("**Distribuição atual**", "**Current distribution**"))
+        if rt.get("post") is not None:
+            st.altair_chart(G.pontos_por_quantil(rt["post"], ctx["modelo"].disc.bordas[cfg.alvo], ult.Medido,
+                                                 idioma=idioma(), u=u), width="stretch")
+        st.caption(t("Cada ponto vale 5 % de probabilidade; a linha é o valor medido.",
+                     "Each dot is worth 5 % probability; the line is the measured value."))
 
 
 def _grafico_tempo_real(h, rb, rl, u):
@@ -669,9 +778,15 @@ def _grafico_tempo_real(h, rb, rl, u):
         faixas = seg.groupby(grupos).agg(t0=("t", "min"), t1=("t", "max"), falhas=("falhas", "first")).reset_index(drop=True)
         camadas.append(alt.Chart(faixas).mark_rect(color="#8a8983", opacity=0.15).encode(
             x=alt.X("t0:Q", scale=escala_x), x2="t1:Q", tooltip=[alt.Tooltip("falhas:N", title=t("sensores desligados", "sensors off"))]))
-    camadas.append(alt.Chart(h).mark_area(color=C.COR["RB uint8"], opacity=0.18).encode(
+    camadas.append(alt.Chart(h).mark_area(color=C.COR["RB uint8"], opacity=0.16).encode(
         x=alt.X("t:Q", title=t("amostra", "sample"), scale=escala_x),
         y=alt.Y("inf:Q", scale=escala_y, title=titulo_y), y2="sup:Q"))
+    if "inf50" in h:
+        camadas.append(alt.Chart(h).mark_area(color=C.COR["RB uint8"], opacity=0.30).encode(
+            x=alt.X("t:Q", scale=escala_x), y=alt.Y("inf50:Q", scale=escala_y), y2="sup50:Q"))
+    if "sem_suporte" in h and h.sem_suporte.any():
+        camadas.append(alt.Chart(h[h.sem_suporte]).mark_tick(color="#c0392b", thickness=2, size=14).encode(
+            x=alt.X("t:Q", scale=escala_x), y=alt.value(6)))
     camadas.append(alt.Chart(longo).mark_line(strokeWidth=2).encode(
         x=alt.X("t:Q", scale=escala_x), y=y,
         color=alt.Color("série:N", scale=alt.Scale(domain=series_vis, range=[C.TINTA, C.COR["RB uint8"], "#8a8983"]),

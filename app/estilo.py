@@ -93,12 +93,47 @@ header[data-testid="stHeader"] a:focus-visible, header[data-testid="stHeader"] b
 .circuito { width: 100%; height: auto; display: block; }
 
 .block-container { padding-top: 4.2rem; max-width: 1240px; }
+
+/* Estado da estimativa (cor só quando algo pede atenção, como nas telas ISA-101) */
+.estado { display: flex; gap: 0.9rem; align-items: center; border: 1px solid var(--linha); border-radius: 12px;
+  background: var(--superficie); padding: 0.7rem 1rem; margin: 0.4rem 0 0.8rem; }
+.estado .selo { font-weight: 700; font-size: 0.95rem; padding: 0.25rem 0.75rem; border-radius: 999px;
+  white-space: nowrap; letter-spacing: 0.01em; }
+.estado .texto { color: var(--texto-2); font-size: 0.93rem; margin: 0; }
+.estado.ok .selo { background: #e7f1ea; color: #2f6145; }
+.estado.atencao { border-left: 5px solid #b7791f; } .estado.atencao .selo { background: #fdf1dc; color: #7a4f0f; }
+.estado.sem_suporte { border-left: 5px solid #c0392b; } .estado.sem_suporte .selo { background: #fbe4e1; color: #8e2a1f; }
+
+/* Etapas numeradas do fluxo de trabalho */
+.etapas { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.7rem; margin: 0.6rem 0 1rem;
+  counter-reset: etapa; list-style: none; padding: 0; }
+.etapa { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 0.8rem 0.95rem; }
+.etapa .cab { display: flex; align-items: center; gap: 0.55rem; margin: 0 0 0.3rem; font-weight: 650; color: var(--marinho); }
+.etapa .num { width: 1.65rem; height: 1.65rem; border-radius: 50%; display: inline-flex; align-items: center;
+  justify-content: center; font-size: 0.85rem; font-weight: 700; border: 2px solid var(--linha); color: var(--texto-2); }
+.etapa.feita .num { background: var(--marinho); border-color: var(--marinho); color: #fff; }
+.etapa p { color: var(--texto-2); font-size: 0.86rem; margin: 0; line-height: 1.45; }
+.etapa .sit { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 0.45rem; color: #8a94a6; }
+.etapa.feita .sit { color: #2f6145; }
 </style>
 """
 
 
 def aplicar():
     st.html(CSS)
+
+
+def estado(nivel: str, selo: str, texto: str):
+    """Selo do estado da estimativa: nivel em 'ok', 'atencao' ou 'sem_suporte'."""
+    st.html(f'<div class="estado {nivel}" role="status"><span class="selo">{selo}</span>'
+            f'<p class="texto">{texto}</p></div>')
+
+
+def etapas(itens):
+    """Etapas numeradas: [(numero, titulo, descricao, feita, situacao)]."""
+    partes = [f'<li class="etapa{" feita" if feita else ""}"><p class="cab"><span class="num">{n}</span>{tit}</p>'
+              f'<p>{desc}</p><p class="sit">{sit}</p></li>' for n, tit, desc, feita, sit in itens]
+    st.html(f'<ol class="etapas">{"".join(partes)}</ol>')
 
 
 def leituras(itens):

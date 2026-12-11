@@ -25,7 +25,8 @@ O `rbquant` é uma ferramenta em Python que, a partir de uma série temporal em 
 - **Simulação sistemática de entradas ausentes.** Avalia todas as combinações de até *m* entradas ausentes. A RB marginaliza as ausentes; as linhas de base usam imputação pela média; um banco de regressões lineares (um modelo por subconjunto de entradas) serve de referência.
 - **Linhas de base.** Regressão linear, floresta aleatória e MLP (scikit-learn), avaliadas no mesmo protocolo.
 - **Métricas e incerteza.** MAE, RMSE, MAPE, R², tamanho das CPTs, diferença entre formatos, e cobertura e largura dos intervalos preditivos de 90%. Comparação estatística por teste de Wilcoxon pareado por cenário.
-- **Painel web local e bilíngue (PT/EN).** Criação de bases, treino, inspeção de resultados e do grafo, e reprodução temporal dos dados de teste amostra por amostra, ligando e desligando entradas.
+- **Painel web local e bilíngue (PT/EN).** Fluxo em etapas numeradas (dados → treinar e avaliar → queda de sensores → tempo real). Gráficos de erro por modelo, tamanho × erro, erro por dobra temporal, calibração dos intervalos, peso de cada entrada e mapa de calor dos pares de entradas ausentes. O grafo da rede destaca o manto de Markov do alvo e deixa em cinza os sensores desligados. A reprodução em tempo real mostra faixas de 50% e 90%, um gráfico de pontos por quantil da estimativa atual e um selo de estado (OK / Atenção / Sem suporte).
+- **Relatório HTML.** `python -m rbquant relatorio` grava uma página única com os resultados agregados (sem os dados brutos), que abre em qualquer navegador. O painel tem um botão para baixar o mesmo relatório. [Veja relatórios de exemplo](https://valeriarodrigues-blip.github.io/rbquant/).
 - **Reprodutibilidade.** Configuração registrada em YAML, sementes fixas e resultados gravados em CSV e JSON.
 
 ## Instalação
@@ -59,6 +60,9 @@ python -m rbquant rodar configs/minha_base.yaml
 
 # 4. Abrir o painel no navegador
 python -m rbquant painel
+
+# 5. (opcional) Gravar um relatório HTML dos resultados (--idioma en para inglês)
+python -m rbquant relatorio configs/minha_base.yaml
 ```
 
 O painel roda apenas na máquina local: o servidor só aceita conexões do próprio computador e nenhum dado é enviado à internet, o que permite usá-lo com dados industriais confidenciais.
@@ -120,12 +124,14 @@ rbquant/          biblioteca
   inferencia.py   motor de inferência, inclusive em aritmética inteira
   metricas.py     métricas de erro, intervalos e testes estatísticos
   pipeline.py     protocolo de avaliação
-  __main__.py     linha de comando (novo, verificar, rodar, painel)
+  graficos.py     gráficos usados pelo painel e pelo relatório (Altair)
+  relatorio.py    relatório HTML autocontido
+  __main__.py     linha de comando (novo, verificar, rodar, relatorio, painel)
 app/              painel web local (Streamlit)
 configs/          configurações YAML das bases
 exemplos/         bases de exemplo e suas fontes
 testes/           testes automatizados do motor e do painel
-docs/             imagens usadas neste README
+docs/             imagens do README e relatórios de exemplo publicados no GitHub Pages
 ```
 
 ## Testes

@@ -4,6 +4,7 @@
     python -m rbquant verificar configs/x.yaml         confere a configuração e os dados
     python -m rbquant rodar configs/x.yaml             avaliação completa (como no artigo)
     python -m rbquant rodar configs/x.yaml --rapido    versão curta (1 divisão, bins fixos)
+    python -m rbquant relatorio configs/x.yaml         relatório HTML dos resultados gravados
     python -m rbquant painel                           abre o painel no navegador
 
 Depois de ``pip install -e .`` também funciona só ``rbquant <comando>``.
@@ -123,6 +124,24 @@ def cmd_rodar(a):
     print(f"\nArquivos em: {cfg.pasta_saida}")
 
 
+def cmd_relatorio(a):
+    from .config import carregar_config
+    from .pipeline import ler_resultados
+    from .relatorio import gerar
+    cfg = carregar_config(a.config)
+    if a.rapido:
+        cfg = versao_rapida(cfg)
+    if not os.path.exists(os.path.join(cfg.pasta_saida, "resumo.json")):
+        extra = " --rapido" if a.rapido else ""
+        raise FileNotFoundError(f"Sem resultados em {cfg.pasta_saida}. Rode antes:  python -m rbquant rodar {a.config}{extra}")
+    html = gerar(cfg, ler_resultados(cfg), idioma=a.idioma, calibrar=not a.sem_calibracao)
+    saida = a.saida or os.path.join(cfg.pasta_saida, "relatorio.html")
+    os.makedirs(os.path.dirname(os.path.abspath(saida)), exist_ok=True)
+    with open(saida, "w", encoding="utf-8") as f:
+        f.write(html)
+    print(f"Relatório gravado em: {saida}")
+
+
 def cmd_painel(a):
     app = os.path.join(RAIZ, "app", "painel.py")
     env = {**os.environ, "PYTHONHASHSEED": "0", "PYTHONUTF8": "1"}
@@ -153,10 +172,17 @@ def main(argv=None):
     p.add_argument("config")
     p.add_argument("--rapido", action="store_true", help="1 divisão 80/20, bins fixos, só RL como base")
     p.set_defaults(f=cmd_rodar)
+    p = sub.add_parser("relatorio", help="gera um relatório HTML a partir dos resultados gravados")
+    p.add_argument("config")
+    p.add_argument("-o", "--saida", help="arquivo .html (padrão: resultados_<nome>/relatorio.html)")
+    p.add_argument("--idioma", choices=["pt", "en"], default="pt")
+    p.add_argument("--rapido", action="store_true", help="usa os resultados de 'rodar --rapido'")
+    p.add_argument("--sem-calibracao", action="store_true", help="não recalcula a calibração (não precisa dos dados)")
+    p.set_defaults(f=cmd_relatorio)
     p = sub.add_parser("painel", help="abre o painel no navegador")
     p.set_defaults(f=cmd_painel)
     a = ap.parse_args(argv)
-    if a.cmd in ("rodar", "verificar"):
+    if a.cmd in ("rodar", "verificar", "relatorio"):
         _garantir_semente()
     try:
         a.f(a)

@@ -55,7 +55,7 @@ def testar_app_completo():
 
 # Palavras que só aparecem em português: se surgirem com o painel em inglês, faltou traduzir algo.
 PT = ("ção", "ções", "ão ", " não ", " da ", " das ", " dos ", " com ", " para ", "Clique", "Execute", "amostras",
-      "sensores", "Rede ", "rede ", "Erro", "Base ")
+      "sensores", "Rede ", "rede ", "Erro ", "Base ")
 
 
 def textos(at):
@@ -95,9 +95,26 @@ def garantir_resultados(cfg="exemplo_sintetico.yaml"):
         executar(c)
 
 
+def testar_relatorio(cfg="exemplo_sintetico.yaml"):
+    """Gera o relatório HTML em português e em inglês a partir dos resultados gravados."""
+    sys.path.insert(0, RAIZ)
+    from rbquant.config import carregar_config
+    from rbquant.pipeline import ler_resultados
+    from rbquant.relatorio import gerar
+    c = carregar_config(os.path.join(RAIZ, "configs", cfg))
+    falhou = False
+    for lg in ("pt", "en"):
+        html = gerar(c, ler_resultados(c), idioma=lg)
+        ok = html.startswith("<!DOCTYPE html>") and "vegaEmbed" in html and html.count('"$schema"') >= 5
+        print(f"{'ok  ' if ok else 'ERRO'} relatório HTML ({lg})")
+        falhou |= not ok
+    return falhou
+
+
 def main():
     garantir_resultados()
-    falhou = testar_app_completo()
+    falhou_rel = testar_relatorio()
+    falhou = falhou_rel | testar_app_completo()
     falhou |= testar_execucao_rapida()
     falhou |= testar_ingles()
     for pg in PAGINAS:

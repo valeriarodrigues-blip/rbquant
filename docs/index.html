@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rbquant · soft sensors with quantized Bayesian networks</title>
+<meta name="description" content="rbquant: evaluation protocol and local dashboard for soft sensors built on discrete Bayesian networks with reduced-precision tables (float64 to uint8).">
+<style>
+:root{--marinho:#0c1a33;--fundo:#f2f4f7;--linha:#d6dce6;--texto:#14213d;--texto2:#4a5568;--uint8:#eda100}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--texto);font-family:Archivo,system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.55}
+header{background:var(--marinho);color:#fff}
+.faixa{max-width:1040px;margin:0 auto;padding:2.6rem 1.5rem 2.2rem}
+header h1{margin:0;font-size:2.4rem;letter-spacing:-.01em}
+header p{color:#c9d3e6;font-size:1.1rem;max-width:44rem;margin:.6rem 0 1.2rem}
+.botoes a{display:inline-block;margin:0 .5rem .5rem 0;padding:.55rem 1rem;border-radius:8px;text-decoration:none;font-weight:600}
+.primario{background:var(--uint8);color:#1b1300}
+.secundario{border:1px solid #3a4d74;color:#fff}
+main{max-width:1040px;margin:0 auto;padding:1.5rem}
+h2{font-size:1.35rem;margin:2rem 0 .6rem;color:var(--marinho)}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem}
+.cartao{background:#fff;border:1px solid var(--linha);border-radius:12px;padding:1.1rem 1.2rem}
+.cartao h3{margin:0 0 .3rem;font-size:1.05rem}
+.cartao p{margin:.2rem 0 .7rem;color:var(--texto2);font-size:.95rem}
+.cartao a{color:#2a78d6;font-weight:600;margin-right:1rem}
+ol.etapas{list-style:none;counter-reset:e;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.8rem}
+ol.etapas li{counter-increment:e;background:#fff;border:1px solid var(--linha);border-radius:12px;padding:.9rem 1rem;color:var(--texto2);font-size:.93rem}
+ol.etapas li::before{content:counter(e);display:inline-flex;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--marinho);color:#fff;align-items:center;justify-content:center;font-weight:700;margin-right:.5rem;font-size:.85rem}
+ol.etapas b{color:var(--texto)}
+pre{background:#fff;border:1px solid var(--linha);border-radius:10px;padding:1rem;overflow:auto;font-size:.9rem}
+.nota{color:var(--texto2);font-size:.9rem}
+footer{max-width:1040px;margin:2rem auto 0;padding:1rem 1.5rem 2.5rem;color:var(--texto2);font-size:.88rem;border-top:1px solid var(--linha)}
+a{color:#2a78d6}
+</style>
+</head>
+<body>
+<header><div class="faixa">
+<h1>rbquant</h1>
+<p>Evaluation protocol and local dashboard for soft sensors built on discrete Bayesian networks, with conditional probability tables stored from <code>float64</code> down to <code>uint8</code> and integer-only inference.</p>
+<div class="botoes">
+<a class="primario" href="https://github.com/valeriarodrigues-blip/rbquant">Code on GitHub</a>
+<a class="secundario" href="https://doi.org/10.5281/zenodo.25064822">DOI 10.5281/zenodo.25064822</a>
+</div>
+</div></header>
+<main>
+<h2>Example reports</h2>
+<p class="nota">Generated with <code>python -m rbquant relatorio</code> from public UCI datasets. They contain only aggregated metrics. Charts load Vega-Lite from a CDN.</p>
+<div class="grade">
+<div class="cartao"><h3>Gas turbine CO and NOx emissions</h3>
+<p>Target: NOx. Nine process inputs, rolling-origin validation and every combination of up to two missing inputs.</p>
+<a href="demo/turbina_gas_uci_en.html">English</a><a href="demo/turbina_gas_uci_pt.html">Português</a></div>
+<div class="cartao"><h3>Air quality (UCI)</h3>
+<p>Target: CO concentration from metal-oxide sensor responses and weather variables.</p>
+<a href="demo/qualidade_ar_uci_en.html">English</a><a href="demo/qualidade_ar_uci_pt.html">Português</a></div>
+</div>
+
+<h2>What the dashboard does</h2>
+<ol class="etapas">
+<li><b>Data.</b> Create a configuration from any CSV (separator, decimal mark and time column are detected).</li>
+<li><b>Train and evaluate.</b> Temporal validation, bin selection, comparison with linear regression, random forest and MLP, size vs. error and interval calibration.</li>
+<li><b>Sensor dropouts.</b> Error when inputs go missing: the network marginalizes them, the baselines impute the mean.</li>
+<li><b>Real time.</b> Replay of the test data with 50% and 90% bands and a trust status for each estimate.</li>
+</ol>
+<p class="nota">The dashboard runs only on your own computer and sends no data to the internet, so it can be used with confidential plant data. This site shows only the public examples.</p>
+
+<h2>Quick start</h2>
+<pre>pip install -e .
+python -m rbquant novo my_data.csv --alvo target_column
+python -m rbquant rodar configs/my_data.yaml
+python -m rbquant painel
+python -m rbquant relatorio configs/my_data.yaml</pre>
+</main>
+<footer>rbquant · MIT License · Valéria Oliveira Rodrigues · Universidade Federal do Pará</footer>
+</body>
+</html>

@@ -64,22 +64,31 @@ def wilcoxon(a, b) -> dict:
     return {"estatistica": float(s), "p_valor": float(p)}
 
 
-def intervalo_preditivo(posterior, bordas, alfa=0.10):
-    """Intervalo central (1-alfa) da posterior discreta do alvo.
-
-    Trata a posterior como mistura de uniformes, uma por bin (bordas do treino),
-    e devolve os quantis alfa/2 e 1-alfa/2.
-    """
-    post = np.asarray(posterior, dtype=float)
+def quantil_posterior(posterior, bordas, p):
+    """Quantil p da posterior discreta do alvo, tratada como mistura de uniformes,
+    uma por bin (bordas do treino), com interpolação linear dentro do bin."""
+    post = np.atleast_2d(np.asarray(posterior, dtype=float))
     bordas = np.asarray(bordas, dtype=float)
     cdf = np.cumsum(post, axis=1)
     cdf = np.clip(cdf / cdf[:, -1:], 0, 1)
+    k = np.minimum((cdf < p).sum(axis=1), post.shape[1] - 1)
+    antes = np.where(k > 0, np.take_along_axis(cdf, np.maximum(k - 1, 0)[:, None], 1)[:, 0], 0.0)
+    massa = np.take_along_axis(post / post.sum(1, keepdims=True), k[:, None], 1)[:, 0]
+    frac = np.where(massa > 0, (p - antes) / np.where(massa > 0, massa, 1), 0.5)
+    return bordas[k] + np.clip(frac, 0, 1) * (bordas[k + 1] - bordas[k])
 
-    def q(p):
-        k = np.minimum((cdf < p).sum(axis=1), post.shape[1] - 1)
-        antes = np.where(k > 0, np.take_along_axis(cdf, np.maximum(k - 1, 0)[:, None], 1)[:, 0], 0.0)
-        massa = np.take_along_axis(post / post.sum(1, keepdims=True), k[:, None], 1)[:, 0]
-        frac = np.where(massa > 0, (p - antes) / np.where(massa > 0, massa, 1), 0.5)
-        return bordas[k] + np.clip(frac, 0, 1) * (bordas[k + 1] - bordas[k])
 
-    return q(alfa / 2), q(1 - alfa / 2)
+def intervalo_preditivo(posterior, bordas, alfa=0.10):
+    """Intervalo central (1-alfa) da posterior discreta do alvo: quantis alfa/2 e 1-alfa/2."""
+    return quantil_posterior(posterior, bordas, alfa / 2), quantil_posterior(posterior, bordas, 1 - alfa / 2)
+
+
+def calibracao(posterior, bordas, y, niveis=(0.5, 0.6, 0.7, 0.8, 0.9, 0.95)) -> list[dict]:
+    """Cobertura observada do intervalo central para cada nível nominal."""
+    y = np.asarray(y, dtype=float)
+    saida = []
+    for n in niveis:
+        lo, hi = intervalo_preditivo(posterior, bordas, 1 - n)
+        saida.append({"nominal": float(n), "observada": float(np.mean((y >= lo) & (y <= hi))),
+                      "largura": float(np.mean(hi - lo))})
+    return saida

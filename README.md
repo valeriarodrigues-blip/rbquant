@@ -25,7 +25,8 @@
 - **Systematic simulation of missing inputs.** Every combination of up to *m* missing inputs is evaluated. The BN marginalizes the missing inputs; baselines use mean imputation; a bank of linear regressions (one model per input subset) serves as a reference.
 - **Baselines.** Linear regression, random forest and MLP (scikit-learn), evaluated under the same protocol.
 - **Metrics and uncertainty.** MAE, RMSE, MAPE, R², CPT size, differences between formats, and coverage and width of 90% predictive intervals. Statistical comparison with the Wilcoxon signed-rank test paired by scenario.
-- **Local bilingual dashboard (EN/PT).** Create datasets, train, inspect results and the network graph, and replay the test data sample by sample while switching inputs off.
+- **Local bilingual dashboard (EN/PT).** Numbered workflow (data → train and evaluate → sensor dropouts → real time). Charts of error per model, model size vs. error, error per temporal fold, interval calibration, the weight of each input and a heatmap of pairs of missing inputs. The network graph highlights the target's Markov blanket and greys out sensors that are switched off. The real-time replay shows 50% and 90% interval bands, a quantile dot plot of the current estimate and a status badge (OK / Caution / No support).
+- **HTML report.** `python -m rbquant relatorio` writes a single self-contained page with the aggregated results (no raw data), which opens in any browser. The dashboard has a download button for the same report. [See example reports](https://valeriarodrigues-blip.github.io/rbquant/).
 - **Reproducibility.** Configuration recorded in YAML, fixed seeds, results saved as CSV and JSON.
 
 ## Installation
@@ -59,6 +60,9 @@ python -m rbquant rodar configs/my_dataset.yaml
 
 # 4. Open the dashboard in the browser
 python -m rbquant painel
+
+# 5. (optional) Save an HTML report of the results (--idioma en for English)
+python -m rbquant relatorio configs/my_dataset.yaml
 ```
 
 The dashboard runs on the local machine only: the server accepts connections from the same computer and no data is sent to the internet, so it can be used with confidential industrial data.
@@ -120,12 +124,14 @@ rbquant/          library
   inferencia.py   inference engine, including integer arithmetic
   metricas.py     error metrics, intervals and statistical tests
   pipeline.py     evaluation protocol
-  __main__.py     command line (novo, verificar, rodar, painel)
+  graficos.py     charts shared by the dashboard and the report (Altair)
+  relatorio.py    self-contained HTML report
+  __main__.py     command line (novo, verificar, rodar, relatorio, painel)
 app/              local web dashboard (Streamlit)
 configs/          YAML configurations
 exemplos/         example datasets and their sources
 testes/           automated tests of the engine and the dashboard
-docs/             images used in this README
+docs/             README images and the example reports published on GitHub Pages
 ```
 
 ## Tests

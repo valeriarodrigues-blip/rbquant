@@ -36,12 +36,12 @@ else:
 
 P.PAGINA.update({
     "inicio": st.Page(P.inicio, title=t("Visão geral", "Overview"), icon=":material/home:", default=True),
-    "dados": st.Page(P.dados, title=t("Dados", "Data"), icon=":material/table_chart:", url_path="dados"),
-    "treinar": st.Page(P.treinar, title=t("Treinar e avaliar", "Train and evaluate"),
+    "dados": st.Page(P.dados, title=t("1 · Dados", "1 · Data"), icon=":material/table_chart:", url_path="dados"),
+    "treinar": st.Page(P.treinar, title=t("2 · Treinar e avaliar", "2 · Train and evaluate"),
                        icon=":material/model_training:", url_path="treinar"),
-    "falhas": st.Page(P.falhas, title=t("Queda de sensores", "Sensor dropouts"), icon=":material/sensors_off:",
+    "falhas": st.Page(P.falhas, title=t("3 · Queda de sensores", "3 · Sensor dropouts"), icon=":material/sensors_off:",
                       url_path="falhas"),
-    "tempo_real": st.Page(P.tempo_real, title=t("Tempo real", "Real time"), icon=":material/monitor_heart:",
+    "tempo_real": st.Page(P.tempo_real, title=t("4 · Tempo real", "4 · Real time"), icon=":material/monitor_heart:",
                           url_path="tempo-real"),
 })
 nav = st.navigation(list(P.PAGINA.values()), position="top")
